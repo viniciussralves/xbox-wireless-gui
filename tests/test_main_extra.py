@@ -9,6 +9,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
+from backend import inputs  # noqa: E402
+
 try:
     import main
     from backend import prefs as prefs_mod
@@ -338,7 +340,7 @@ class TesterEdgeCase(unittest.TestCase):
                 raise OSError("x")
 
         try:
-            with mock.patch.object(main.inputs, "list_devices",
+            with mock.patch.object(inputs, "list_devices",
                                    return_value=[{"path": "/d", "name": "D",
                                                   "has_rumble": False,
                                                   "limits": {ecodes.ABS_X: (0, 9)}}]), \
@@ -385,14 +387,14 @@ class TesterEdgeCase(unittest.TestCase):
             def close(self):
                 pass
 
-        with mock.patch.object(main.inputs, "list_devices",
+        with mock.patch.object(inputs, "list_devices",
                                return_value=[{"path": "/d", "name": "D",
                                               "has_rumble": False,
                                               "limits": {227: (0, 9)}}]), \
              mock.patch.object(evdev, "InputDevice", Dev), \
              mock.patch("os.set_blocking",
                         side_effect=OSError("noblock")), \
-             mock.patch.object(main.inputs, "apply_abs",
+             mock.patch.object(inputs, "apply_abs",
                                side_effect=RuntimeError("boom")):
             # set_blocking falha (pass) + apply_abs falha (except externo)
             w = main.TesterWindow(None)

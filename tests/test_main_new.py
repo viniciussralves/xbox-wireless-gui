@@ -12,6 +12,9 @@ from tests import _env  # noqa: F401
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
+from backend import history, inputs  # noqa: E402
+
+
 try:
     import main
     from backend import prefs as prefs_mod
@@ -314,13 +317,13 @@ class MainNewCase(unittest.TestCase):
         w = self._win()
         rows = [{"time": 1, "value": 50.0, "state": 2},
                 {"time": 2, "value": 40.0, "state": 2}]
-        with mock.patch.object(main.history, "get_history", return_value=rows):
+        with mock.patch.object(history, "get_history", return_value=rows):
             hist = main.BatteryHistoryWindow(w, "gip0.0", "Pad")
             hist._on_copy(None)
             import cairo
             surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 560, 240)
             hist._draw(hist.area, cairo.Context(surf), 560, 240, None)
-        with mock.patch.object(main.history, "get_history", return_value=[]):
+        with mock.patch.object(history, "get_history", return_value=[]):
             hist2 = main.BatteryHistoryWindow(w, "x", "Pad")
             import cairo
             surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 560, 240)
@@ -407,7 +410,7 @@ class MainNewCase(unittest.TestCase):
         w = self._win()
         with mock.patch.object(main.Gdk.ContentProvider, "new_for_bytes",
                                side_effect=RuntimeError("x")):
-            with mock.patch.object(main.history, "get_history",
+            with mock.patch.object(history, "get_history",
                                    return_value=[{"time": 1, "value": 1,
                                                   "state": 1}]):
                 h = main.BatteryHistoryWindow(w, "x", "d")
@@ -490,7 +493,7 @@ class MainNewCase(unittest.TestCase):
 
     def test_tester_copy(self):
         class Fake:
-            _state = main.inputs.new_state()
+            _state = inputs.new_state()
             _raw = deque(["KEY A=1"])
             get_clipboard = mock.Mock()
         main.TesterWindow._on_copy_state(Fake(), None)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 import argparse
 import json
-import os
 import sys
 import threading
 import time
@@ -14,8 +13,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, Gio, GLib, Gdk  # noqa: E402
 
 from backend import bluetooth, detector, firmware, permissions, prefs, updates
-from backend import xone, xow, battery, rumble, inputs, audio, diagnostics, profiles
-from backend import api, history, log, monitor, remap  # noqa: F401
+from backend import xone, xow, battery, rumble, audio, diagnostics, profiles
+from backend import api, log, monitor, remap
 from backend.battery import display_pct as battery_pct
 from backend.battery import is_low as battery_is_low
 from backend.battery import is_reliable as battery_is_reliable

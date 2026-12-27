@@ -54,7 +54,7 @@ jobs:
       - name: Dependências de build
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq debhelper gettext desktop-file-utils libglib2.0-bin
+          sudo apt-get install -y -qq build-essential debhelper gettext desktop-file-utils libglib2.0-bin
       - name: Montar o pacote
         run: |
           dpkg-buildpackage -b -us -uc

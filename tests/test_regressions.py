@@ -14,7 +14,6 @@ from tests import _env  # noqa: F401
 from tests import test_main_window as fixtures
 
 from backend import api, audio, background, bluetooth, diagnostics, detector
-from backend import prefs as prefs_mod
 from backend import updates, xone
 
 main = fixtures.main
