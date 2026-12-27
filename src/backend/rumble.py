@@ -62,7 +62,7 @@ def rumble(path: str, duration_ms: int = 600, strong: int = 0x8000, weak: int = 
             effect = ff.Effect(ecodes.FF_RUMBLE, -1, 0,
                                ff.Trigger(0, 0),
                                ff.Replay(duration_ms, 0),
-                               ff.EffectType(ff_rumble=r))
+                               ff.EffectType(ff_rumble_effect=r))
             eid = dev.upload_effect(effect)
             dev.write(ecodes.EV_FF, eid, 1)
             time.sleep(duration_ms / 1000 + 0.2)

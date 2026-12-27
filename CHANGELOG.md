@@ -3,6 +3,12 @@
 Todas as mudanças relevantes deste projeto seguem um formato simples,
 inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não lançado]
+
+### Corrigido
+- O teste de vibração não vibrava: a força dos motores chegava zerada ao
+  driver, embora o app informasse que a vibração tinha sido enviada.
+
 ## [0.4.0] — 2026-12-27
 
 ### Corrigido

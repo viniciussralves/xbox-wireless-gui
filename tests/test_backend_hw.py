@@ -554,6 +554,30 @@ class TestRumbleFull(unittest.TestCase):
             ok, _ = rumble.rumble("p", duration_ms=100)
         self.assertTrue(ok)
 
+    def test_rumble_magnitudes_reach_effect(self):
+        """Usa o evdev.ff real: nome de campo errado zera a força sem erro."""
+        import evdev
+        sent = []
+
+        class Dev(FakeInputDevice):
+            def upload_effect(self, e):
+                rumble_effect = e.u.ff_rumble_effect
+                sent.append((rumble_effect.strong_magnitude,
+                             rumble_effect.weak_magnitude))
+                return 1
+
+            def write(self, *a):
+                pass
+
+            def erase_effect(self, i):
+                pass
+
+        with mock.patch.object(evdev, "InputDevice", return_value=Dev("p")), \
+             mock.patch("time.sleep"):
+            ok, msg = rumble.rumble("p", strong=0xC000, weak=0x4000)
+        self.assertTrue(ok, msg)
+        self.assertEqual(sent, [(0xC000, 0x4000)])
+
     def test_rumble_errors(self):
         import evdev
         with mock.patch.object(evdev, "InputDevice",
