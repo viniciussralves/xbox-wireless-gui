@@ -57,7 +57,9 @@ def _bluetoothctl(*args: str, timeout: int = 30) -> tuple[bool, str]:
     except OSError as e:
         return False, _("falha ao chamar bluetoothctl: {e}").format(e=e)
     out = ((r.stdout or "") + (r.stderr or "")).strip()
-    if r.returncode == 0 and "uccess" in out:
+    low = out.lower()
+    # "Connection successful", "trust succeeded", "Successful disconnected"
+    if r.returncode == 0 and ("success" in low or "succeeded" in low):
         return True, out
     return False, out.splitlines()[-1] if out else _("bluetoothctl saiu {c}").format(c=r.returncode)
 
@@ -86,14 +88,6 @@ def xbox_devices() -> list[dict]:
     return [d for d in paired_devices() if d["xbox"]]
 
 
-def pair(mac: str) -> tuple[bool, str]:
-    mac = _bt(mac)
-    if not mac:
-        return False, _("MAC inválido")
-    ok, out = _bluetoothctl("pair", mac, timeout=60)
-    return ok, out or _("{mac} pareado").format(mac=mac)
-
-
 def trust(mac: str) -> tuple[bool, str]:
     mac = _bt(mac)
     if not mac:
@@ -108,24 +102,6 @@ def connect(mac: str) -> tuple[bool, str]:
         return False, _("MAC inválido")
     ok, out = _bluetoothctl("connect", mac, timeout=45)
     return ok, out or _("{mac} conectado").format(mac=mac)
-
-
-def remove(mac: str) -> tuple[bool, str]:
-    mac = _bt(mac)
-    if not mac:
-        return False, _("MAC inválido")
-    ok, out = _bluetoothctl("remove", mac)
-    return ok, out or _("{mac} removido").format(mac=mac)
-
-
-def scan(timeout: int = 8) -> tuple[bool, str]:
-    try:
-        secs = max(1, min(30, int(timeout)))
-    except (TypeError, ValueError):
-        secs = 8
-    ok, out = _bluetoothctl("--timeout", str(secs), "scan", "on",
-                            timeout=secs + 10)
-    return ok, out or _("varredura concluída")
 
 
 def disconnect(path: str) -> tuple[bool, str]:

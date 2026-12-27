@@ -3,12 +3,10 @@
 from __future__ import annotations
 import argparse
 import json
-import math
 import os
 import sys
 import threading
 import time
-from collections import deque
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -17,124 +15,22 @@ from gi.repository import Gtk, Adw, Gio, GLib, Gdk  # noqa: E402
 
 from backend import bluetooth, detector, firmware, permissions, prefs, updates
 from backend import xone, xow, battery, rumble, inputs, audio, diagnostics, profiles
-from backend import api, history, log, monitor, remap
+from backend import api, history, log, monitor, remap  # noqa: F401
+from backend.battery import display_pct as battery_pct
+from backend.battery import is_low as battery_is_low
+from backend.battery import is_reliable as battery_is_reliable
 from backend.rumble import is_virtual_pad
 from backend.xone import VALID_LED_MODES
 from backend import __version__ as APP_VERSION
 from backend.i18n import _
+from ui.history import BatteryHistoryWindow
+from ui.tester import TesterWindow
+from ui.widgets import (CONTENT_WIDTH, CSS, WINDOW_MARGIN,
+                        NotificationBar, a11y_label, content_clamp,
+                        window_header)
 
 APP_ID = "com.github.xbox-wireless-gui"
 LOG = log.get_logger("main")
-
-
-CSS = b"""
-levelbar block { border-radius: 4px; min-height: 10px; }
-levelbar block.filled { background: @success_bg_color; }
-levelbar.warn block.filled { background: @warning_bg_color; }
-levelbar.crit block.filled { background: @error_bg_color; }
-.bat-pct { font-size: 14pt; font-weight: 800; }
-.dim { font-size: 10pt; opacity: .75; }
-.btn-std { min-width: 140px; min-height: 34px; border-radius: 9px; }
-.btn-icon { min-width: 34px; min-height: 34px; border-radius: 9px; }
-
-/* --- identidade visual / dashboard --- */
-.hero {
-    background-image: linear-gradient(135deg, alpha(@accent_bg_color, 0.20),
-                                      alpha(@accent_bg_color, 0.03));
-    border: 1px solid alpha(@accent_bg_color, 0.28);
-    border-radius: 20px;
-    padding: 22px;
-}
-.hero-icon {
-    background: alpha(@accent_bg_color, 0.18);
-    border-radius: 16px;
-    padding: 12px;
-}
-.hero-title { font-size: 22pt; font-weight: 800; }
-.hero-subtitle { font-size: 10.5pt; opacity: .78; }
-.status-pill {
-    border-radius: 999px;
-    padding: 5px 12px;
-    font-size: 9pt;
-    font-weight: 700;
-}
-.status-pill.neutral { background: alpha(@card_bg_color, 0.85); }
-.status-pill.ok { background: alpha(@success_bg_color, 0.20); color: @success_color; }
-.status-pill.warn { background: alpha(@warning_bg_color, 0.22); color: @warning_color; }
-.status-pill.err { background: alpha(@error_bg_color, 0.20); color: @error_color; }
-.stat-card {
-    background: alpha(@card_bg_color, 0.80);
-    border: 1px solid alpha(@borders, 0.55);
-    border-radius: 12px;
-    padding: 10px 14px;
-    min-width: 120px;
-}
-.stat-value { font-size: 16pt; font-weight: 800; }
-.stat-label { font-size: 9pt; opacity: .70; }
-.empty-card {
-    background: alpha(@card_bg_color, 0.55);
-    border: 1px dashed alpha(@borders, 0.85);
-    border-radius: 18px;
-    padding: 18px;
-}
-.battery-chip {
-    border-radius: 999px;
-    padding: 3px 9px;
-    font-size: 9pt;
-    font-weight: 700;
-    background: alpha(@success_bg_color, 0.16);
-}
-.battery-chip.low { background: alpha(@warning_bg_color, 0.20); color: @warning_color; }
-.battery-chip.crit { background: alpha(@error_bg_color, 0.20); color: @error_color; }
-.quick-action { border-radius: 999px; padding: 8px 16px; font-weight: 700; }
-.notification-bar {
-    margin: 10px 18px 0 18px;
-    padding: 11px 14px;
-    border-radius: 12px;
-    background: alpha(@card_bg_color, 0.96);
-    border: 1px solid alpha(@borders, 0.65);
-}
-.notification-bar.info { border-left: 4px solid @accent_bg_color; }
-.notification-bar.ok { border-left: 4px solid @success_color; }
-.notification-bar.warn { border-left: 4px solid @warning_color; }
-.notification-bar.err { border-left: 4px solid @error_color; }
-.notification-title { font-weight: 700; }
-.notification-detail { font-size: 9.5pt; opacity: .78; }
-.panel {
-    background: alpha(@card_bg_color, 0.65);
-    border: 1px solid alpha(@borders, 0.55);
-    border-radius: 16px;
-    padding: 14px;
-}
-"""
-
-# Escala única de fontes da interface: cada papel, um tamanho.
-UI_FONT_CANVAS = 12      # todos os rótulos do desenho do controle
-WINDOW_MARGIN = 18       # respiro externo padrão de janelas e páginas
-WINDOW_SPACING = 12      # espaçamento vertical padrão
-CONTENT_WIDTH = 860      # largura máxima do conteúdo principal
-
-
-def window_header(title: str, subtitle: str = "") -> Adw.HeaderBar:
-    header = Adw.HeaderBar()
-    header.set_title_widget(Adw.WindowTitle(title=title, subtitle=subtitle))
-    return header
-
-
-def content_clamp(child: Gtk.Widget, width: int = 760,
-                  margin: int = WINDOW_MARGIN) -> Adw.Clamp:
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
-                  spacing=WINDOW_SPACING)
-    box.set_margin_top(margin)
-    box.set_margin_bottom(margin)
-    box.set_margin_start(margin)
-    box.set_margin_end(margin)
-    box.append(child)
-    clamp = Adw.Clamp()
-    clamp.set_maximum_size(width)
-    clamp.set_tightening_threshold(max(320, width - 180))
-    clamp.set_child(box)
-    return clamp
 
 
 def fmt_duration(sec: int) -> str:
@@ -163,14 +59,6 @@ def bat_time_text(b: dict) -> str:
     return st_pt or ""
 
 
-_LEVEL_PCT = {
-    "full": 100,
-    "high": 80,
-    "normal": 60,
-    "low": 30,
-    "critical": 10,
-    "none": 0,
-}
 _LEVEL_TEXT = {
     "full": _("cheio"),
     "high": _("alto"),
@@ -178,26 +66,6 @@ _LEVEL_TEXT = {
     "low": _("baixo"),
     "critical": _("crítico"),
 }
-
-
-def battery_is_reliable(b: dict) -> bool:
-    try:
-        return bool(b.get("is_reliable") or b.get("power_supply")) and \
-            int(b.get("percentage", -1)) >= 0
-    except (TypeError, ValueError):
-        return False
-
-
-def battery_pct(b: dict) -> int:
-    """% exato quando confiável; estimativa pelo nível caso contrário."""
-    try:
-        pct = int(b.get("percentage", -1))
-    except (TypeError, ValueError):
-        pct = -1
-    if battery_is_reliable(b):
-        return pct
-    est = _LEVEL_PCT.get((b.get("level_en") or "").strip().lower(), -1)
-    return est if est >= 0 else pct
 
 
 def battery_level_text(b: dict) -> str:
@@ -242,14 +110,6 @@ def led_mode_label(mode: str) -> str:
     }.get(mode, mode)
 
 
-def a11y_label(widget, text: str):
-    """Rótulo acessível para botões só de ícone."""
-    try:
-        widget.update_property([Gtk.AccessibleProperty.LABEL], [text])
-    except Exception:  # noqa: BLE001
-        pass
-
-
 def style_bat_bar(bar: Gtk.LevelBar, pct: int):
     bar.set_value(pct)
     bar.remove_css_class("warn")
@@ -258,119 +118,6 @@ def style_bat_bar(bar: Gtk.LevelBar, pct: int):
         bar.add_css_class("crit")
     elif pct <= 50:
         bar.add_css_class("warn")
-
-
-class NotificationBar(Gtk.Revealer):
-    """Barra de notificação detalhada, com título, detalhe e ação."""
-
-    KINDS = {
-        "info": "dialog-information-symbolic",
-        "ok": "emblem-ok-symbolic",
-        "warn": "dialog-warning-symbolic",
-        "err": "dialog-error-symbolic",
-    }
-
-    def __init__(self):
-        super().__init__()
-        self.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-        self.set_transition_duration(180)
-        self._timeout_id: int | None = None
-        self._action_cb = None
-        self._action_visible = False
-
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        box.add_css_class("notification-bar")
-        box.add_css_class("info")
-        self._box = box
-        self._icon = Gtk.Image.new_from_icon_name(self.KINDS["info"])
-        self._icon.set_pixel_size(20)
-        self._icon.set_valign(Gtk.Align.START)
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-        text.set_hexpand(True)
-        self._title = Gtk.Label()
-        self._title.add_css_class("notification-title")
-        self._title.set_halign(Gtk.Align.START)
-        self._detail = Gtk.Label()
-        self._detail.add_css_class("notification-detail")
-        self._detail.set_halign(Gtk.Align.START)
-        self._detail.set_wrap(True)
-        self._detail.set_visible(False)
-        text.append(self._title)
-        text.append(self._detail)
-        self._action = Gtk.Button()
-        self._action.add_css_class("btn-std")
-        self._action.set_valign(Gtk.Align.CENTER)
-        self._action.set_visible(False)
-        self._action.connect("clicked", self._on_action)
-        close = Gtk.Button.new_from_icon_name("window-close-symbolic")
-        close.add_css_class("btn-icon")
-        close.set_valign(Gtk.Align.CENTER)
-        close.set_tooltip_text(_("Fechar"))
-        a11y_label(close, _("Fechar notificação"))
-        close.connect("clicked", lambda _b: self.set_revealed(False))
-        box.append(self._icon)
-        box.append(text)
-        box.append(self._action)
-        box.append(close)
-        self.set_child(box)
-
-    def _on_action(self, _b):
-        if self._action_cb is not None:
-            self._action_cb()
-        self.set_revealed(False)
-
-    def set_action(self, callback):
-        self._action_cb = callback
-
-    def set_button_label(self, label: str | None):
-        self._action_visible = bool(label)
-        self._action.set_visible(self._action_visible)
-        if label:
-            self._action.set_label(label)
-
-    def set_title(self, text: str):
-        self._title.set_text(text)
-
-    def set_detail(self, text: str):
-        self._detail.set_text(text)
-        self._detail.set_visible(bool(text))
-
-    def set_kind(self, kind: str):
-        kind = kind if kind in self.KINDS else "info"
-        for cls in ("info", "ok", "warn", "err"):
-            self._box.remove_css_class(cls)
-        self._box.add_css_class(kind)
-        self._icon.set_from_icon_name(self.KINDS[kind])
-
-    def set_revealed(self, revealed: bool):
-        if self._timeout_id is not None:
-            try:
-                GLib.source_remove(self._timeout_id)
-            except Exception:  # noqa: BLE001
-                pass
-            self._timeout_id = None
-        self.set_reveal_child(bool(revealed))
-
-    def get_revealed(self) -> bool:
-        return bool(self.get_reveal_child())
-
-    def show(self, title: str, detail: str = "", kind: str = "info",
-             action_label: str | None = None, callback=None,
-             timeout: int | None = None):
-        self.set_kind(kind)
-        self.set_title(title)
-        self.set_detail(detail)
-        self.set_button_label(action_label)
-        if callback is not None:
-            self.set_action(callback)
-        self.set_revealed(True)
-        if timeout:
-            self._timeout_id = GLib.timeout_add_seconds(timeout, self._auto_hide)
-
-    def _auto_hide(self):
-        self._timeout_id = None
-        self.set_reveal_child(False)
-        return False
 
 
 class ControllerCard(Adw.ExpanderRow):
@@ -614,15 +361,15 @@ class ControllerCard(Adw.ExpanderRow):
 
         def work():
             try:
-                _ok, msg = xone.set_led(led_id, led_mode, led_val)
+                ok, msg = xone.set_led(led_id, led_mode, led_val)
             except Exception as e:  # noqa: BLE001
-                msg = str(e)
-            GLib.idle_add(self._led_done, msg, led_mode)
+                ok, msg = False, str(e)
+            GLib.idle_add(self._led_done, msg, led_mode, ok)
         threading.Thread(target=work, daemon=True).start()
 
-    def _led_done(self, msg: str, mode: str | None = None):
+    def _led_done(self, msg: str, mode: str | None = None, ok: bool = True):
         self.apply_btn.set_sensitive(True)
-        if self.serial and mode in VALID_LED_MODES:
+        if ok and self.serial and mode in VALID_LED_MODES:
             try:
                 profiles.set_led(self.serial, mode,
                                  int(self.led_scale.get_value()))
@@ -650,7 +397,8 @@ class ControllerCard(Adw.ExpanderRow):
         except Exception:  # noqa: BLE001
             return
         threading.Thread(
-            target=lambda: xone.set_led(self.led_id, mode, str(brightness)),
+            target=lambda: xone.set_led(self.led_id, mode, str(brightness),
+                                        interactive=False),
             daemon=True).start()
 
     def _on_battery_history(self, _b):
@@ -697,636 +445,6 @@ class ControllerCard(Adw.ExpanderRow):
             self._win.disconnect_bt(self.pad_path)
 
 
-class TesterWindow(Adw.Window):
-    """Testador de botões: desenho do controle Xbox com destaque ao vivo via evdev."""
-
-    def __init__(self, parent: Gtk.Window, initial_path: str | None = None):
-        super().__init__(transient_for=parent, title=_("Testar controle"))
-        self.set_default_size(680, 640)
-        self._dev = None
-        self._limits: dict[int, tuple[int, int]] = {}
-        self._state = inputs.new_state()
-        self._watch_id: int | None = None
-        self._devices: list[dict] = []
-        self._raw: deque[str] = deque(maxlen=14)
-        self._prefs = prefs.get_prefs()
-
-        header = window_header(_("Testar controle"),
-                               _("aperte os botões do controle"))
-        reload_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
-        reload_btn.add_css_class("btn-icon")
-        reload_btn.set_tooltip_text(_("Procurar gamepads novamente"))
-        a11y_label(reload_btn, _("Procurar gamepads novamente"))
-        reload_btn.connect("clicked", lambda *_a: self._reload_devices(None))
-        header.pack_start(reload_btn)
-        copy_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
-        copy_btn.add_css_class("btn-icon")
-        copy_btn.set_tooltip_text(_("Copiar estado atual"))
-        a11y_label(copy_btn, _("Copiar estado atual"))
-        copy_btn.connect("clicked", self._on_copy_state)
-        header.pack_end(copy_btn)
-
-        self.dev_list = Gtk.StringList()
-        self.dropdown = Gtk.DropDown(model=self.dev_list)
-        self.dropdown.set_tooltip_text(_("Dispositivo de entrada"))
-        self._loading_devices = False
-        self.dropdown.connect("notify::selected", self._on_device_selected)
-        dev_row = Adw.ActionRow(title=_("Controle"))
-        dev_row.add_suffix(self.dropdown)
-        dev_row.set_activatable(False)
-
-        self.area = Gtk.DrawingArea()
-        self.area.set_content_width(520)
-        self.area.set_content_height(360)
-        self.area.set_hexpand(True)
-        self.area.set_vexpand(False)
-        self.area.set_halign(Gtk.Align.CENTER)
-        self.area.set_valign(Gtk.Align.CENTER)
-        self.area.set_draw_func(self._draw, None)
-        self.area.set_accessible_role(Gtk.AccessibleRole.IMG)
-        self.area.update_property(
-            [Gtk.AccessibleProperty.LABEL],
-            [_("Desenho do controle Xbox com botões e eixos ao vivo")])
-        self.area.update_property(
-            [Gtk.AccessibleProperty.DESCRIPTION],
-            [_("Use o testador para conferir botões, gatilhos e analógicos")])
-
-        self.status_label = Gtk.Label(label=_("Nenhum botão pressionado"))
-        self.status_label.add_css_class("dim")
-        self.status_label.set_wrap(True)
-        self.axis_label = Gtk.Label(label="LX 0.00  LY 0.00  •  RX 0.00  RY 0.00  •  LT 0%  RT 0%")
-        self.axis_label.add_css_class("dim")
-        self.axis_label.set_wrap(True)
-
-        settings_group = Adw.PreferencesGroup(
-            title=_("Leitura"),
-            description=_("Escolha o controle e ajuste a zona morta"))
-        settings_group.add(dev_row)
-        # zona morta dos analógicos (só afeta o testador)
-        self.dz_scale = Gtk.Scale.new_with_range(
-            Gtk.Orientation.HORIZONTAL, 0.0, 0.5, 0.01)
-        self.dz_scale.set_value(self._prefs.get_double("tester-deadzone"))
-        self.dz_scale.set_draw_value(True)
-        self.dz_scale.set_size_request(180, -1)
-        self.dz_scale.set_valign(Gtk.Align.CENTER)
-        self.dz_scale.set_tooltip_text(_("Ignora tremores pequenos dos analógicos"))
-        self.dz_scale.connect("value-changed", self._on_deadzone)
-        dz_row = Adw.ActionRow(title=_("Zona morta"),
-                               subtitle=_("vale só para o desenho do testador"))
-        dz_row.add_suffix(self.dz_scale)
-        dz_row.set_activatable(False)
-        settings_group.add(dz_row)
-
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        content.append(settings_group)
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        panel.add_css_class("panel")
-        panel.append(self.area)
-        panel.append(self.status_label)
-        panel.append(self.axis_label)
-        self.raw_label = Gtk.Label(label=_("eventos evdev aparecem aqui"))
-        self.raw_label.add_css_class("dim")
-        self.raw_label.set_wrap(True)
-        self.raw_label.set_selectable(True)
-        panel.append(self.raw_label)
-        content.append(panel)
-        # mapeamento evdev → botão (referência estática)
-        try:
-            from evdev import ecodes as _ec
-            _rev: dict[int, str] = {}
-            for _attr in dir(_ec):
-                if _attr.startswith(("BTN_", "ABS_HAT")):
-                    _rev.setdefault(getattr(_ec, _attr), _attr)
-            map_exp = Adw.ExpanderRow(title=_("Mapeamento"),
-                                      subtitle=_("código evdev → botão do desenho"))
-            for _code, _name in sorted(inputs.key_map().items(),
-                                       key=lambda kv: kv[1]):
-                _row = Adw.ActionRow(title=_name.upper(),
-                                     subtitle=str(_rev.get(_code, _code)))
-                _row.set_activatable(False)
-                map_exp.add_row(_row)
-            map_group = Adw.PreferencesGroup(title=_("Referência evdev"))
-            map_group.add(map_exp)
-            content.append(map_group)
-        except ImportError:
-            pass
-        hint = Gtk.Label(label=_("Dica: o dispositivo virtual “X-Box 360 pad” espelha o real — teste no “Microsoft Xbox Controller”."))
-        hint.add_css_class("dim")
-        hint.set_wrap(True)
-        content.append(hint)
-
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        body.append(header)
-        scrolled = Gtk.ScrolledWindow(vexpand=True)
-        scrolled.set_child(content_clamp(content, 760))
-        body.append(scrolled)
-        self.set_content(body)
-        self.connect("close-request", self._on_close)
-
-        self._reload_devices(initial_path)
-
-    # ---- dispositivos ----
-    def _reload_devices(self, initial_path: str | None = None):
-        self._loading_devices = True  # ignora notify::selected durante a recarga
-        try:
-            self._devices = inputs.list_devices()
-            self.dev_list.splice(0, self.dev_list.get_n_items(),
-                                 [f"{d['name']}  ({d['path']})" for d in self._devices])
-            idx = 0
-            if initial_path:
-                for i, d in enumerate(self._devices):
-                    if d["path"] == initial_path:
-                        idx = i
-                        break
-            else:
-                for i, d in enumerate(self._devices):
-                    if not is_virtual_pad(d.get("name")):
-                        idx = i
-                        break
-            if self._devices:
-                self.dropdown.set_selected(idx)
-        finally:
-            self._loading_devices = False
-        # abertura única e explícita (set_selected acima foi ignorado de propósito)
-        if self._devices:
-            self._open(self._devices[idx]["path"])
-        else:
-            self._stop()
-            self.status_label.set_text(_("Nenhum gamepad evdev encontrado (python3-evdev instalado?)"))
-
-    def _on_device_selected(self, dd, _pspec):
-        if self._loading_devices:
-            return  # recarga em andamento; _reload_devices abre explicitamente
-        i = dd.get_selected()
-        if 0 <= i < len(self._devices):
-            self._open(self._devices[i]["path"])
-
-    def _deadzone(self) -> float:
-        try:
-            return max(0.0, min(0.5, float(self._prefs.get_double("tester-deadzone"))))
-        except Exception:  # noqa: BLE001
-            return 0.0
-
-    def _on_deadzone(self, scale):
-        try:
-            self._prefs.set_double("tester-deadzone", float(scale.get_value()))
-        except Exception:  # noqa: BLE001
-            pass
-
-    def _stop(self):
-        if self._watch_id is not None:
-            try:
-                GLib.source_remove(self._watch_id)
-            except Exception:  # noqa: BLE001
-                pass
-            self._watch_id = None
-        if self._dev is not None:
-            try:
-                self._dev.close()
-            except Exception:  # noqa: BLE001
-                pass
-            self._dev = None
-        self._state["connected"] = False
-
-    def _on_close(self, *_args):
-        self._stop()
-        return False
-
-    def _open(self, path: str):
-        self._stop()
-        try:
-            from evdev import InputDevice
-        except ImportError:
-            self.status_label.set_text(_("python3-evdev não instalado"))
-            return
-        try:
-            dev = InputDevice(path)
-            try:
-                os.set_blocking(dev.fd, False)
-            except Exception:  # noqa: BLE001
-                pass
-            limits = next((d["limits"] for d in self._devices if d["path"] == path), {})
-            self._dev = dev
-            self._limits = limits
-            self._state = inputs.new_state(dev.name, path)
-            self._state["connected"] = True
-            # lê posição inicial dos eixos
-            try:
-                for code, (lo, hi) in limits.items():
-                    try:
-                        val = dev.absinfo(code).value
-                    except OSError:
-                        continue
-                    inputs.apply_abs(self._state, code, val, limits,
-                                     self._deadzone())
-            except Exception:  # noqa: BLE001
-                pass
-            self._watch_id = GLib.io_add_watch(dev.fd, GLib.IO_IN, self._on_io)
-            self.status_label.set_text(_("Lendo {name} — aperte os botões…").format(name=dev.name))
-            self.area.queue_draw()
-        except PermissionError:
-            self.status_label.set_text(
-                _("Sem permissão em {path} (uaccess/udev ou grupo xboxwireless)").format(path=path))
-        except OSError as e:
-            self.status_label.set_text(_("Falha ao abrir {path}: {e}").format(path=path, e=e))
-
-    def _on_io(self, _fd, _cond):
-        if self._dev is None:
-            return False
-        try:
-            from evdev import ecodes
-            changed = False
-            logged = False
-            # limita o lote para não monopolizar a thread da UI
-            for _n in range(512):
-                try:
-                    ev = self._dev.read_one()
-                except BlockingIOError:
-                    break
-                except OSError:
-                    self.status_label.set_text(_("Dispositivo desconectado"))
-                    self._state["connected"] = False
-                    self._watch_id = None
-                    try:
-                        self._dev.close()
-                    except OSError:
-                        pass
-                    self._dev = None
-                    return False
-                if ev is None:
-                    break
-                if ev.type == ecodes.EV_SYN:
-                    # SYN_DROPPED = buffer transbordou, eventos perdidos:
-                    # ressincroniza tudo em vez de deixar botão "grudado"
-                    if ev.code == ecodes.SYN_DROPPED:
-                        if inputs.resync(self._state, self._dev,
-                                         self._limits, self._deadzone()):
-                            changed = True
-                    continue
-                if ev.type == ecodes.EV_KEY:
-                    name = inputs.code_name(ev.code)
-                    self._raw.append(f"KEY {name}={ev.value}")
-                    logged = True
-                    if inputs.apply_key(self._state, ev.code, ev.value):
-                        changed = True
-                elif ev.type == ecodes.EV_ABS:
-                    name = ecodes.bytype.get(ecodes.EV_ABS, {}).get(
-                        ev.code, str(ev.code))
-                    self._raw.append(f"ABS {name}={ev.value}")
-                    logged = True
-                    if inputs.apply_abs(self._state, ev.code, ev.value,
-                                        self._limits, self._deadzone()):
-                        changed = True
-            if logged:
-                self.raw_label.set_text("\n".join(self._raw))
-            if changed:
-                self._update_labels()
-                self.area.queue_draw()
-        except Exception as e:  # noqa: BLE001
-            self.status_label.set_text(_("Erro de leitura: {e}").format(e=e))
-            self._state["connected"] = False
-            self._watch_id = None
-            if self._dev is not None:
-                try:
-                    self._dev.close()
-                except OSError:
-                    pass
-                self._dev = None
-            return False
-        return True
-
-    def _update_labels(self):
-        names = inputs.pressed_names(self._state)
-        if names:
-            self.status_label.set_text(_("Pressionados: {n}").format(
-                n="  ".join(n.upper() for n in names)))
-        else:
-            hx, hy = self._state.get("hat", (0, 0))
-            if hx or hy:
-                self.status_label.set_text(
-                    _("D-Pad: x={x:+d} y={y:+d}").format(x=hx, y=hy))
-            else:
-                self.status_label.set_text(_("Nenhum botão pressionado"))
-        s = self._state
-        self.axis_label.set_text(
-            f"LX {s['lx']:+.2f}  LY {s['ly']:+.2f}  •  "
-            f"RX {s['rx']:+.2f}  RY {s['ry']:+.2f}  •  "
-            f"LT {s['lt']:.0%}  RT {s['rt']:.0%}")
-
-    def _on_copy_state(self, _b):
-        s = self._state
-        text = "\n".join([
-            _("Dispositivo: {n} ({p})").format(n=s.get("name", "?"),
-                                               p=s.get("path", "?")),
-            _("Pressionados: {n}").format(n=" ".join(inputs.pressed_names(s)) or "—"),
-            f"LX {s['lx']:+.2f} LY {s['ly']:+.2f} "
-            f"RX {s['rx']:+.2f} RY {s['ry']:+.2f} "
-            f"LT {s['lt']:.0%} RT {s['rt']:.0%}",
-            _("Últimos eventos:") + "\n" + ("\n".join(self._raw) or "—"),
-        ])
-        try:
-            provider = Gdk.ContentProvider.new_for_bytes(
-                "text/plain;charset=utf-8", GLib.Bytes.new(text.encode()))
-            self.get_clipboard().set_content(provider)
-        except Exception:  # noqa: BLE001
-            pass
-
-    # ---- desenho minimalista: grade quadrada, sem silhueta ----
-    def _draw(self, _area, cr, w: int, h: int, _data):
-        s = self._state
-        # cor do tema (funciona no claro e no escuro)
-        try:
-            fg = _area.get_style_context().get_color()
-            FR, FG, FB = fg.red, fg.green, fg.blue
-        except Exception:  # noqa: BLE001
-            FR, FG, FB = 0.55, 0.55, 0.57
-        THIN, BOLD = 1.6, 3.2
-        ON = (0.19, 0.82, 0.35)  # verde do botão acionado
-        # padrão único: retangular, borda arredondada, simétrico
-        BTN_W, BTN_H, BTN_R = 44, 32, 8
-
-        scale = min(w / 520.0, h / 360.0)
-        cr.save()
-        cr.translate((w - 520 * scale) / 2.0, (h - 360 * scale) / 2.0)
-        cr.scale(scale, scale)
-        cr.set_line_cap(1)  # round
-        cr.set_line_join(1)  # round
-
-        def stroke(on: bool = False):
-            if on:
-                # botão acionado: halo translúcido + traço sólido (efeito "aceso")
-                lw = cr.get_line_width()
-                saved = cr.copy_path()
-                cr.set_source_rgba(*ON, 0.22)
-                cr.set_line_width(lw + 7)
-                cr.stroke()
-                cr.append_path(saved)
-                cr.set_line_width(lw)
-                cr.set_source_rgb(*ON)
-                cr.stroke()
-            else:
-                cr.set_source_rgb(FR, FG, FB)
-                cr.stroke()
-
-        def text(x, y, label, size=UI_FONT_CANVAS, on: bool = False):
-            cr.new_path()  # show_text deixa current-point; isola o caminho
-            if on:
-                cr.set_source_rgb(*ON)
-            else:
-                cr.set_source_rgb(FR, FG, FB)
-            cr.set_font_size(size)
-            ext = cr.text_extents(label)
-            cr.move_to(x - ext.width / 2 - ext.x_bearing, y + ext.height / 2)
-            cr.show_text(label)
-
-        def rrect(x, y, w_, h_, r):
-            """Retângulo padrão com borda arredondada."""
-            r = min(r, w_ / 2.0, h_ / 2.0)
-            cr.new_path()
-            cr.move_to(x + r, y)
-            cr.line_to(x + w_ - r, y)
-            cr.arc(x + w_ - r, y + r, r, -math.pi / 2, 0)
-            cr.line_to(x + w_, y + h_ - r)
-            cr.arc(x + w_ - r, y + h_ - r, r, 0, math.pi / 2)
-            cr.line_to(x + r, y + h_)
-            cr.arc(x + r, y + h_ - r, r, math.pi / 2, math.pi)
-            cr.line_to(x, y + r)
-            cr.arc(x + r, y + r, r, math.pi, math.pi * 1.5)
-            cr.close_path()
-
-        def rbutton(x, y, w_=None, h_=None, label="", active=False, size=UI_FONT_CANVAS):
-            """Botão retangular padrão; ativo ganha anel interno verde."""
-            w_ = BTN_W if w_ is None else w_
-            h_ = BTN_H if h_ is None else h_
-            cr.new_path()
-            cr.set_line_width(BOLD if active else THIN)
-            rrect(x, y, w_, h_, BTN_R)
-            stroke(active)
-            if active:
-                cr.set_line_width(1.2)
-                rrect(x + 4, y + 4, w_ - 8, h_ - 8, max(BTN_R - 3, 2))
-                stroke(True)
-            text(x + w_ / 2, y + h_ / 2 + 0.5, label, size, active)
-
-        # ---- LT / RT (barras arredondadas, simétricas) ----
-        for i, (key, x) in enumerate((("lt", 40), ("rt", 370))):
-            v = s["lt"] if key == "lt" else s["rt"]
-            on = v > 0.05
-            cr.new_path()
-            cr.set_line_width(BOLD if on else THIN)
-            rrect(x, 26, 110, 14, 7)
-            stroke(on)
-            if v > 0.01:
-                cr.new_path()
-                cr.set_line_width(2.0)
-                cr.move_to(x + 6, 33)
-                cr.line_to(x + 6 + 98 * v, 33)
-                stroke(True)
-            text(x + 55, 14, f"LT {s['lt']:.0%}" if i == 0 else f"RT {s['rt']:.0%}", UI_FONT_CANVAS, on)
-
-        # ---- LB / View / Xbox / Menu / RB (padrão 44x32, simétricos) ----
-        rbutton(60, 58, label="LB", active=s["lb"])
-        rbutton(416, 58, label="RB", active=s["rb"])
-        # Xbox: retangular + X centralizado
-        cr.new_path()
-        cr.set_line_width(BOLD if s["xbox"] else THIN)
-        rrect(238, 58, BTN_W, BTN_H, BTN_R)
-        stroke(s["xbox"])
-        for x1, y1, x2, y2 in ((249, 66, 271, 82), (271, 66, 249, 82)):
-            cr.new_path()
-            cr.set_line_width(BOLD if s["xbox"] else THIN)
-            cr.move_to(x1, y1)
-            cr.line_to(x2, y2)
-            stroke(s["xbox"])
-        # View: retangular + dois quadradinhos
-        cr.new_path()
-        cr.set_line_width(BOLD if s["back"] else THIN)
-        rrect(172, 62, BTN_W, BTN_H, BTN_R)
-        stroke(s["back"])
-        for qx, qy in ((187, 71), (191, 75)):
-            cr.set_line_width(1.2)
-            rrect(qx, qy, 7, 7, 2)
-            stroke(s["back"])
-        # Menu: retangular + hambúrguer
-        cr.new_path()
-        cr.set_line_width(BOLD if s["start"] else THIN)
-        rrect(304, 62, BTN_W, BTN_H, BTN_R)
-        stroke(s["start"])
-        for yy in (71, 78, 85):
-            cr.new_path()
-            cr.set_line_width(1.4)
-            cr.move_to(314, yy)
-            cr.line_to(336, yy)
-            stroke(s["start"])
-
-        # ---- analógicos: poço + botão retangular padrão ----
-        for key, wx, wy, ax, ay in (("l3", 40, 118, "lx", "ly"),
-                                     ("r3", 200, 225, "rx", "ry")):
-            on = bool(s[key])
-            cr.new_path()
-            cr.set_line_width(BOLD if on else THIN)
-            cr.rectangle(wx, wy, 115, 115)
-            stroke(on)
-            cx, cy = wx + 57.5, wy + 57.5
-            cr.new_path()  # mira central
-            cr.set_line_width(1.0)
-            cr.move_to(cx - 12, cy)
-            cr.line_to(cx + 12, cy)
-            cr.move_to(cx, cy - 12)
-            cr.line_to(cx, cy + 12)
-            stroke(on)
-            kx = cx + s[ax] * 24
-            ky = cy + s[ay] * 24
-            cr.new_path()
-            cr.set_line_width(2.2 if on else THIN)
-            rrect(kx - 20, ky - 16, 40, 32, 8)
-            stroke(on)
-
-        # ---- D-Pad: cruz de retangulares padrão ----
-        dx, dy, g = 74, 282, 6
-        for ox, oy, hv in ((0, -(BTN_H + g), (0, -1)),
-                           (0, BTN_H + g, (0, 1)),
-                           (-(BTN_W + g), 0, (-1, 0)),
-                           (BTN_W + g, 0, (1, 0)),
-                           (0, 0, None)):
-            hx, hy = s.get("hat", (0, 0))
-            on = (hx, hy) == hv if hv else False
-            cr.new_path()
-            cr.set_line_width(BOLD if on else THIN)
-            rrect(dx + ox, dy + oy, BTN_W, BTN_H, BTN_R)
-            stroke(on)
-        cr.new_path()  # miolo
-        cr.set_source_rgb(FR, FG, FB)
-        cr.rectangle(dx + BTN_W / 2 - 2, dy + BTN_H / 2 - 2, 4, 4)
-        cr.fill()
-
-        # ---- ABXY: losango de retangulares padrão ----
-        rbutton(405, 124, label="Y", active=s["y"])
-        rbutton(363, 166, label="X", active=s["x"])
-        rbutton(447, 166, label="B", active=s["b"])
-        rbutton(405, 208, label="A", active=s["a"])
-
-        # ---- Share (pílula + seta; acende se o driver expuser) ----
-        share_on = bool(s.get("share"))
-        cr.new_path()
-        cr.set_line_width(BOLD if share_on else THIN)
-        cx, cy, hw, hh = 387, 297, 33, 12
-        cr.move_to(cx - hw + hh, cy - hh)
-        cr.line_to(cx + hw - hh, cy - hh)
-        cr.arc(cx + hw - hh, cy, hh, -math.pi / 2, math.pi / 2)
-        cr.line_to(cx - hw + hh, cy + hh)
-        cr.arc(cx - hw + hh, cy, hh, math.pi / 2, math.pi * 1.5)
-        cr.close_path()
-        stroke(share_on)
-        cr.new_path()
-        cr.set_line_width(1.4)
-        cr.move_to(cx, cy + 5)
-        cr.line_to(cx, cy - 5)
-        cr.move_to(cx - 4, cy - 1)
-        cr.line_to(cx, cy - 6)
-        cr.line_to(cx + 4, cy - 1)
-        stroke(share_on)
-
-        cr.restore()
-
-
-class BatteryHistoryWindow(Adw.Window):
-    """Gráfico simples do histórico de carga de um controle (UPower)."""
-
-    def __init__(self, parent: Gtk.Window, native_path: str, device: str):
-        super().__init__(transient_for=parent,
-                         title=_("Histórico de bateria"))
-        self.set_default_size(680, 500)
-        self.native_path = native_path
-        self.device = device
-        self.rows = history.get_history(native_path, hours=24)
-        header = window_header(_("Histórico de bateria"), device)
-        copy_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
-        copy_btn.add_css_class("btn-icon")
-        copy_btn.set_tooltip_text(_("Copiar resumo"))
-        copy_btn.connect("clicked", self._on_copy)
-        header.pack_end(copy_btn)
-        self.area = Gtk.DrawingArea()
-        self.area.set_content_width(560)
-        self.area.set_content_height(240)
-        self.area.set_hexpand(True)
-        self.area.set_vexpand(True)
-        self.area.set_draw_func(self._draw, None)
-        self.area.set_accessible_role(Gtk.AccessibleRole.IMG)
-        self.area.update_property(
-            [Gtk.AccessibleProperty.LABEL],
-            [_("Histórico de bateria de {d}").format(d=device)])
-        s = history.summarize(self.rows)
-        self.summary = Gtk.Label()
-        self.summary.set_wrap(True)
-        if s["count"]:
-            self.summary.set_text(
-                _("{n} amostras • mínimo {mn:.0f}% • máximo {mx:.0f}% • "
-                  "último {last:.0f}%").format(
-                      n=s["count"], mn=s["min"], mx=s["max"],
-                      last=s["last"]))
-        else:
-            self.summary.set_text(_("sem histórico do UPower"))
-        self.summary.add_css_class("dim")
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        panel.add_css_class("panel")
-        panel.append(self.area)
-        panel.append(self.summary)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        body.append(header)
-        body.append(content_clamp(panel, 680))
-        self.set_content(body)
-
-    def _on_copy(self, _b):
-        s = history.summarize(self.rows)
-        text = _("{d}: {n} amostras, mínimo {mn}%, máximo {mx}%, último {last}%").format(
-            d=self.device, n=s["count"], mn=s["min"], mx=s["max"],
-            last=s["last"])
-        try:
-            provider = Gdk.ContentProvider.new_for_bytes(
-                "text/plain;charset=utf-8", GLib.Bytes.new(text.encode()))
-            self.get_clipboard().set_content(provider)
-        except Exception:  # noqa: BLE001
-            pass
-
-    def _draw(self, _area, cr, w: int, h: int, _data):
-        try:
-            fg = _area.get_style_context().get_color()
-            FR, FG, FB = fg.red, fg.green, fg.blue
-        except Exception:  # noqa: BLE001
-            FR, FG, FB = 0.6, 0.6, 0.6
-        cr.set_source_rgba(FR, FG, FB, 0.35)
-        cr.set_line_width(1.0)
-        x, y = 24, 16
-        bw, bh, br = max(10, w - 48), max(10, h - 48), 12
-        cr.new_path()
-        cr.move_to(x + br, y)
-        cr.line_to(x + bw - br, y)
-        cr.arc(x + bw - br, y + br, br, -math.pi / 2, 0)
-        cr.line_to(x + bw, y + bh - br)
-        cr.arc(x + bw - br, y + bh - br, br, 0, math.pi / 2)
-        cr.line_to(x + br, y + bh)
-        cr.arc(x + br, y + bh - br, br, math.pi / 2, math.pi)
-        cr.line_to(x, y + br)
-        cr.arc(x + br, y + br, br, math.pi, math.pi * 1.5)
-        cr.close_path()
-        cr.stroke()
-        if not self.rows:
-            return
-        vals = [max(0.0, min(100.0, r["value"])) for r in self.rows]
-        n = len(vals)
-        cr.set_line_width(2.2)
-        cr.set_source_rgb(0.19, 0.82, 0.35)
-        for i, v in enumerate(vals):
-            x = 24 + (w - 48) * (i / max(1, n - 1))
-            y = h - 24 - (h - 48) * (v / 100.0)
-            if i == 0:
-                cr.move_to(x, y)
-            else:
-                cr.line_to(x, y)
-        cr.stroke()
-
-
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application):
         super().__init__(application=app, title="Xbox Wireless GUI")
@@ -1350,6 +468,9 @@ class MainWindow(Adw.ApplicationWindow):
         self._up_monitor = None
         self._event_refresh_id: int | None = None
         self._fw_state = ""
+        self._refreshing = False
+        self._refresh_again = False
+        self._generation = 0
 
         css = Gtk.CssProvider()
         css.load_from_data(CSS)
@@ -1373,7 +494,7 @@ class MainWindow(Adw.ApplicationWindow):
         a11y_label(self.refresh_btn, _("Atualizar"))
         self.refresh_btn.add_css_class("btn-icon")
         self.refresh_btn.set_valign(Gtk.Align.CENTER)
-        self.refresh_btn.connect("clicked", self.on_refresh)
+        self.refresh_btn.connect("clicked", lambda _b: self.refresh_async())
         header.pack_start(self.refresh_btn)
         about_act = Gio.SimpleAction.new("about", None)
         about_act.connect("activate", self._on_about)
@@ -1467,6 +588,7 @@ class MainWindow(Adw.ApplicationWindow):
             description=_("Ative o pairing e segure o botão Xbox até piscar rápido."))
         steps = Gtk.Label(label=_("1. Ative o pareamento\n"
                                   "2. Segure o botão Xbox até o LED piscar rápido"))
+        self.empty_steps = steps
         steps.add_css_class("dim")
         steps.set_justify(Gtk.Justification.CENTER)
         self.empty_btn = Gtk.Button(label=_("Conectar um controle"))
@@ -1503,7 +625,8 @@ class MainWindow(Adw.ApplicationWindow):
         audio_refresh = Gtk.Button(label=_("Atualizar"))
         audio_refresh.add_css_class("btn-std")
         audio_refresh.set_valign(Gtk.Align.CENTER)
-        audio_refresh.connect("clicked", lambda _b: self._refresh_audio())
+        audio_refresh.connect("clicked",
+                              lambda _b: self._refresh_audio_async())
         self.audio_status_row.add_suffix(audio_refresh)
         self.audio_status_row.set_activatable(False)
         self.g_audio.add(self.audio_status_row)
@@ -1957,6 +1080,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.hero_test_btn.set_sensitive(bool(count))
 
     def _on_window_close(self, *_args):
+        # descarta a coleta que ainda estiver em andamento
+        self._generation += 1
+        self._refresh_again = False
         for obj in (getattr(self, "_fs_monitor", None),
                     getattr(self, "_up_monitor", None)):
             try:
@@ -2076,7 +1202,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._event_refresh_id = None
         try:
             if self.get_visible():
-                self.on_refresh()
+                self.refresh_async()
         except Exception as e:  # noqa: BLE001
             LOG.debug("refresh por evento falhou: %s", e)
         return False
@@ -2140,11 +1266,12 @@ class MainWindow(Adw.ApplicationWindow):
         self.toast(_("preferências restauradas"))
 
     # ---- energia / wakeup ----
-    def _refresh_wakeup(self):
-        try:
-            val = xone.get_wakeup()
-        except Exception:  # noqa: BLE001
-            val = None
+    def _refresh_wakeup(self, val: bool | None = None):
+        if val is None:
+            try:
+                val = xone.get_wakeup()
+            except Exception:  # noqa: BLE001
+                val = None
         if val is None:
             return
         self._updating_wakeup = True
@@ -2290,11 +1417,12 @@ class MainWindow(Adw.ApplicationWindow):
             GLib.idle_add(lambda: self.on_refresh() or False)
         threading.Thread(target=work, daemon=True).start()
 
-    def _refresh_xow_row(self, info=None):
-        try:
-            active = xow.service_active()
-        except Exception:  # noqa: BLE001
-            active = False
+    def _refresh_xow_row(self, info=None, active: bool | None = None):
+        if active is None:
+            try:
+                active = xow.service_active()
+            except Exception:  # noqa: BLE001
+                active = False
         state = _("ativo") if active else _("parado")
         installed = getattr(info, "xow_installed", None)
         try:
@@ -2357,25 +1485,35 @@ class MainWindow(Adw.ApplicationWindow):
         return False
 
     def _bt_connect(self, mac: str):
-        def show(msg: str):
+        def show(ok: bool, msg: str):
             self.toast(msg)
-            self.banner.show(_("Bluetooth"), msg, kind="ok", timeout=8)
+            self.banner.show(_("Bluetooth"), msg,
+                             kind="ok" if ok else "err", timeout=8)
 
         def work():
             ok, msg = bluetooth.connect(mac)
             if ok:
                 bluetooth.trust(mac)
-            GLib.idle_add(show, msg)
+            GLib.idle_add(show, ok, msg)
             GLib.idle_add(lambda: self.on_refresh() or False)
         threading.Thread(target=work, daemon=True).start()
 
     # ---- áudio ----
-    def _refresh_audio(self):
+    def _audio_status(self) -> dict:
         try:
-            st = audio.status()
+            return audio.status()
         except Exception as e:  # noqa: BLE001
-            st = {"available": False, "cards": [], "sinks": [], "sources": [],
-                  "error": str(e)}
+            return {"available": False, "cards": [], "sinks": [],
+                    "sources": [], "error": str(e)}
+
+    def _refresh_audio_async(self):
+        def work():
+            GLib.idle_add(self._refresh_audio, self._audio_status())
+        threading.Thread(target=work, daemon=True).start()
+
+    def _refresh_audio(self, st: dict | None = None):
+        if st is None:
+            st = self._audio_status()
         for row in self._audio_rows[1:]:
             try:
                 self.g_audio.remove(row)
@@ -2385,14 +1523,14 @@ class MainWindow(Adw.ApplicationWindow):
         if not st.get("available"):
             self.audio_status_row.set_subtitle(
                 _("pactl não encontrado (PipeWire/PulseAudio)"))
-            return
+            return False
         sinks = st.get("sinks") or []
         sources = st.get("sources") or []
         cards = st.get("cards") or []
         if not (sinks or sources or cards):
             self.audio_status_row.set_subtitle(
                 _("nenhum áudio Xbox detectado (headset conectado?)"))
-            return
+            return False
         self.audio_status_row.set_subtitle(
             _("{c} card(s), {s} sink(s), {m} source(s)").format(
                 c=len(cards), s=len(sinks), m=len(sources)))
@@ -2412,10 +1550,17 @@ class MainWindow(Adw.ApplicationWindow):
                     Gtk.Orientation.HORIZONTAL, 0, 150, 5)
                 vol.set_size_request(140, -1)
                 vol.set_valign(Gtk.Align.CENTER)
+                # o valor atual entra antes do sinal, para não regravá-lo
+                if it.get("volume") is not None:
+                    vol.set_value(it["volume"])
+                elif "volume" in it:
+                    vol.set_sensitive(False)
                 vol.connect("value-changed",
                             lambda s, k=kind, n=name: self._audio_volume(
                                 k, n, int(s.get_value())))
                 mute = Gtk.Switch()
+                mute.set_valign(Gtk.Align.CENTER)
+                mute.set_active(bool(it.get("muted")))
                 mute.connect("notify::active",
                              lambda s, k=kind, n=name: self._audio_mute(
                                  k, n, bool(s.get_active())))
@@ -2447,11 +1592,12 @@ class MainWindow(Adw.ApplicationWindow):
                 GLib.idle_add(self.toast, msg)
         threading.Thread(target=work, daemon=True).start()
 
-    def _selected_dongle(self) -> str | None:
+    def _selected_dongle(self, dongles: list[str] | None = None) -> str | None:
+        dongles = self._dongles if dongles is None else dongles
         sel = self._prefs.get_string("selected-dongle")
-        if sel and sel in self._dongles:
+        if sel and sel in dongles:
             return sel
-        return self._dongles[0] if self._dongles else None
+        return dongles[0] if dongles else None
 
     def _on_dongle_selected(self, dd, _pspec):
         if getattr(self, "_loading_dongle", False):
@@ -2488,8 +1634,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _driver_name(self) -> str:
         return self._driver_name_cached or detector.detect().name
 
-    def _refresh_firmware_row(self):
-        st = firmware.status(self._driver_name())
+    def _refresh_firmware_row(self, st: dict | None = None):
+        st = st or firmware.status(self._driver_name())
         self._fw_state = st.get("state", "")
         if hasattr(self, "hero_fw_value"):
             self.hero_fw_value.set_text(
@@ -2540,12 +1686,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._refresh_firmware_row()
         return False
 
-    def _refresh_perm_row(self, force: bool = False):
+    def _refresh_perm_row(self, force: bool = False, st: dict | None = None):
         now = time.time()
-        if not force and now - self._perm_checked_at < 60:
+        if not force and st is None and now - self._perm_checked_at < 60:
             return
         self._perm_checked_at = now
-        st = permissions.status()
+        st = st or permissions.status()
         self.perm_row.set_subtitle(st["detail"])
         self.perm_btn.set_sensitive(not getattr(self, "_perm_busy", False))
 
@@ -2601,6 +1747,7 @@ class MainWindow(Adw.ApplicationWindow):
             if res.get("newer"):
                 GLib.idle_add(self._show_update, res["tag"],
                               res.get("url", ""), res.get("body", ""))
+        self._update_check_id = None  # o timer acaba aqui
         threading.Thread(target=work, daemon=True).start()
         return False  # roda uma vez
 
@@ -2680,20 +1827,78 @@ class MainWindow(Adw.ApplicationWindow):
     # ---- refresh ----
     def _auto_refresh(self):
         try:
-            self.on_refresh()
+            self.refresh_async()
         except Exception as e:  # noqa: BLE001
             print(f"auto-refresh falhou: {e}")
         return True  # mantém o timer
 
+    def _collect(self) -> dict:
+        """Lê sistema e dispositivos. Não toca em widgets."""
+        def safe(function, *args):
+            try:
+                return function(*args)
+            except Exception:  # noqa: BLE001
+                return None
+
+        info = detector.detect()
+        dongles = info.dongles or (
+            [info.dongle_sysfs] if info.dongle_sysfs else [])
+        chosen = self._selected_dongle(dongles)
+        due = time.time() - self._perm_checked_at >= 60
+        return {
+            "info": info,
+            "dongles": dongles,
+            "chosen": chosen,
+            "pairing": xone.get_pairing(chosen),
+            "clients": safe(xone.active_clients, chosen),
+            "wakeup": safe(xone.get_wakeup),
+            "xow_active": bool(safe(xow.service_active)),
+            "bats": battery.list_batteries(),
+            "ctrls": xone.list_controllers(),
+            "pads": rumble.find_gamepads(),
+            "firmware": firmware.status(info.name),
+            "permissions": permissions.status() if due else None,
+        }
+
+    def refresh_async(self):
+        """Atualiza sem travar a janela (timer, eventos e botão)."""
+        if self._refreshing:
+            self._refresh_again = True
+            return
+        self._refreshing = True
+        generation = self._generation
+
+        def work():
+            try:
+                snapshot = self._collect()
+            except Exception as e:  # noqa: BLE001
+                LOG.warning("atualização falhou: %s", e)
+                snapshot = None
+            GLib.idle_add(self._refresh_done, snapshot, generation)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _refresh_done(self, snapshot: dict | None, generation: int):
+        self._refreshing = False
+        # um on_refresh mais novo já passou: não sobrescreve com dado velho
+        if snapshot is not None and generation == self._generation:
+            self._apply(snapshot)
+        if self._refresh_again:
+            self._refresh_again = False
+            self.refresh_async()
+        return False
+
     def on_refresh(self, *_args):
+        self._apply(self._collect())
+
+    def _apply(self, snap: dict):
+        self._generation += 1
         self.refresh_btn.set_sensitive(False)
         try:
-            info = detector.detect()
+            info = snap["info"]
             self._driver_name_cached = info.name
-            self._dongles = info.dongles or (
-                [info.dongle_sysfs] if info.dongle_sysfs else [])
-            chosen = self._selected_dongle()
-            pairing = xone.get_pairing(chosen)
+            self._dongles = snap["dongles"]
+            chosen = snap["chosen"]
+            pairing = snap["pairing"]
 
             # seletor de dongle
             multi = len(self._dongles) > 1
@@ -2734,7 +1939,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self.pair_switch.set_active(bool(pairing))
                 self._updating_switch = False
                 self._banner_mode = ""
-                self.banner.set_revealed(False)
+                self.banner.clear_state()
             elif info.name == "xow":
                 self._pair_since = None
                 self._cancel_pair_auto_off()
@@ -2747,19 +1952,20 @@ class MainWindow(Adw.ApplicationWindow):
                         _("xow em pairing ({n}s restantes)").format(n=self._xow_left))
                 else:
                     self.driver_row.set_subtitle(
-                        _("serviço ativo: {s}").format(s=xow.service_active()))
+                        _("serviço ativo: {s}").format(s=snap["xow_active"]))
                     self.pair_btn.set_label(_("Parear (xow)"))
                     self.pair_btn.set_sensitive(not stopped)
                 self.pair_switch.set_visible(False)
                 self.pair_manual_row.set_visible(not stopped)
-                self.banner.set_revealed(stopped)
                 if stopped:
                     self._banner_mode = "xow-stopped"
-                    self.banner.set_kind("warn")
-                    self.banner.set_title(_("Serviço xow está parado"))
-                    self.banner.set_detail(
-                        _("Inicie o serviço para voltar a conectar controles."))
-                    self.banner.set_button_label(_("Iniciar xow"))
+                    self.banner.show_state(
+                        "xow-stopped", _("Serviço xow está parado"),
+                        _("Inicie o serviço para voltar a conectar controles."),
+                        "warn", _("Iniciar xow"))
+                else:
+                    self._banner_mode = ""
+                    self.banner.clear_state()
             else:
                 self._cancel_xow_countdown()
                 self._cancel_pair_auto_off()
@@ -2776,44 +1982,67 @@ class MainWindow(Adw.ApplicationWindow):
                 self.pair_btn.set_label(_("Parear (xow)"))
                 self.pair_btn.set_sensitive(True)
                 self._banner_mode = "no-driver" if no_driver else ""
-                self.banner.set_kind("err" if no_driver else "warn")
-                self.banner.set_title(
+                self.banner.show_state(
+                    "no-driver" if no_driver else "no-adapter",
                     _("Dongle USB sem driver xone") if no_driver
-                    else _("Adaptador não encontrado"))
-                self.banner.set_detail(
+                    else _("Adaptador não encontrado"),
                     info.detail if no_driver
-                    else _("Conecte o adaptador Xbox Wireless para começar."))
-                self.banner.set_button_label(
+                    else _("Conecte o adaptador Xbox Wireless para começar."),
+                    "err" if no_driver else "warn",
                     _("Copiar comando") if no_driver else None)
-                self.banner.set_revealed(True)
 
+            clients = snap["clients"]
+            count = 0
             try:
-                clients = xone.active_clients(chosen)
                 count = clients.get("count", 0) if isinstance(clients, dict) else 0
                 slots = clients.get("slots", []) if isinstance(clients, dict) else []
                 if not isinstance(slots, (list, tuple, set)):
                     slots = []
+                if clients is None:
+                    raise ValueError("sem dados")
                 self.clients_row.set_subtitle(
                     _("{n} cliente(s) • slots {s}").format(
                         n=count, s=sorted(slots)))
             except Exception:  # noqa: BLE001
                 self.clients_row.set_subtitle("—")
-            self._refresh_wakeup()
-            self._refresh_xow_row(info)
+            self._refresh_wakeup(snap["wakeup"])
+            self._refresh_xow_row(info, snap["xow_active"])
 
-            bats = battery.list_batteries()
-            self._refresh_controllers(bats)
+            bats = snap["bats"]
+            self._refresh_controllers(bats, snap["ctrls"], snap["pads"])
             self._refresh_batteries(bats)
-            self._refresh_firmware_row()
+            self._refresh_empty_state(count if info.name == "xone" else 0)
+            self._refresh_firmware_row(snap["firmware"])
             self._update_hero(info, bool(pairing), bats)
-            self._refresh_perm_row()
+            if snap["permissions"] is not None:
+                self._refresh_perm_row(st=snap["permissions"])
             if not getattr(self, "_audio_loaded", False):
                 self._audio_loaded = True
-                self._refresh_audio()
+                self._refresh_audio_async()
             self._check_connection_notifications(bats)
             self._check_low_battery(bats)
         finally:
             self.refresh_btn.set_sensitive(True)
+
+    def _refresh_empty_state(self, clients: int):
+        """Explica o caso em que o adaptador vê um controle sem driver."""
+        unbound = isinstance(clients, int) and clients > 0 and not self.cards
+        if unbound:
+            title = _("Nenhum controle disponível")
+            text = _("O adaptador vê {n} dispositivo(s), mas nenhum driver de "
+                     "gamepad o assumiu.").format(n=clients)
+            if detector.kernel_modules_present():
+                text += " " + _("Verifique se o módulo xone_gip_gamepad "
+                                "está carregado.")
+            else:
+                text += " " + _("O kernel foi atualizado: reinicie o computador.")
+        else:
+            title = _("Nenhum controle conectado")
+            text = _("Ative o pairing e segure o botão Xbox até piscar rápido.")
+        self.empty_status.set_title(title)
+        self.empty_status.set_description(text)
+        self.empty_steps.set_visible(not unbound)
+        self.empty_btn.set_visible(not unbound)
 
     def _start_pair_auto_off(self):
         if self._pair_auto_id is not None:
@@ -2862,14 +2091,7 @@ class MainWindow(Adw.ApplicationWindow):
         threshold = self._prefs.get_int("low-battery")
         for b in bats:
             key = b.get("serial") or b.get("device") or "?"
-            low = False
-            if battery_is_reliable(b):
-                try:
-                    low = int(b.get("percentage", 100)) <= threshold
-                except (TypeError, ValueError):
-                    low = False
-            else:
-                low = (b.get("level_en") or "").lower() in ("low", "critical")
+            low = battery_is_low(b, threshold)
             if low and key not in self._low_notified:
                 self._low_notified.add(key)
                 self._notify(_("Bateria baixa"),
@@ -2880,9 +2102,13 @@ class MainWindow(Adw.ApplicationWindow):
             elif not low:
                 self._low_notified.discard(key)
 
-    def _refresh_controllers(self, bats: list[dict] | None = None):
-        ctrls = xone.list_controllers()
-        pads = rumble.find_gamepads()
+    def _refresh_controllers(self, bats: list[dict] | None = None,
+                             ctrls: list[dict] | None = None,
+                             pads: list[dict] | None = None):
+        if ctrls is None:
+            ctrls = xone.list_controllers()
+        if pads is None:
+            pads = rumble.find_gamepads()
         if bats is None:
             bats = battery.list_batteries()
 
@@ -2892,7 +2118,9 @@ class MainWindow(Adw.ApplicationWindow):
                   + [(b.get("device"), b.get("percentage"), b.get("state"),
                       b.get("level"), b.get("time_empty"), b.get("time_full"),
                       b.get("serial"), b.get("is_reliable"))
-                     for b in bats])
+                     for b in bats]
+                  + [profiles.name_of(p["uniq"])
+                     for p in pads if p.get("uniq")])
         if fp == self._fp_ctrl and self.cards:
             return  # nada mudou: evita reconstruir e roubar o foco (auto-refresh)
         self._fp_ctrl = fp
@@ -2938,16 +2166,18 @@ class MainWindow(Adw.ApplicationWindow):
                     if np and (led_id.startswith(np) or short == np):
                         used_bats.add(i)
                         return b
-            # 3) sobras, na ordem
-            for i, b in enumerate(bats):
-                try:
-                    pct = float(b.get("percentage", -1))
-                except (TypeError, ValueError):
-                    continue
-                if i not in used_bats and pct >= 0:
-                    used_bats.add(i)
-                    return b
             return None
+
+        def only_battery() -> dict | None:
+            """Sem serial nem caminho: só quando não há ambiguidade."""
+            found = [i for i, b in enumerate(bats)
+                     if i not in used_bats and battery_pct(b) >= 0
+                     and "headset" not in
+                     f"{b.get('kind', '')} {b.get('device', '')}".lower()]
+            if len(found) != 1:
+                return None
+            used_bats.add(found[0])
+            return bats[found[0]]
 
         def short_led(led_id: str) -> str:
             # 'gip0.1:white:status' -> '1.2' (adapter.client, 1-based);
@@ -3016,6 +2246,9 @@ class MainWindow(Adw.ApplicationWindow):
                               "pad_name": p["name"],
                               "serial": p.get("uniq") or ""})
 
+        # quem desconectou recebe o perfil de LED de novo ao voltar
+        self._applied_profiles &= {it.get("serial") for it in items}
+
         has_any = bool(items)
         self.empty_wrap.set_visible(not has_any)
 
@@ -3030,6 +2263,8 @@ class MainWindow(Adw.ApplicationWindow):
             if it["title"] in expanded:
                 card.set_expanded(expanded[it["title"]])
             b = take_battery(it["led"], serial)
+            if b is None and len(items) == 1:
+                b = only_battery()
             if b:
                 card.set_battery_info(b)
             if serial and serial not in self._applied_profiles \
@@ -3326,7 +2561,12 @@ def _cli(argv: list[str]) -> int | None:
         print(msg)
         return 0 if ok else 1
     if ns.poweroff is not None:
-        ok, msg = xone.poweroff(int(ns.poweroff))
+        try:
+            index = int(ns.poweroff)
+        except ValueError:
+            print(_("índice {i} inválido").format(i=ns.poweroff))
+            return 2
+        ok, msg = xone.poweroff(index)
         print(msg)
         return 0 if ok else 1
     if ns.led:
@@ -3387,7 +2627,8 @@ def main() -> int:
     if code is not None:
         return code
     app = App()
-    return app.run(sys.argv)
+    # opções já tratadas em _cli: o GApplication não as conhece
+    return app.run([a for a in sys.argv if a not in ("--verbose", "--json")])
 
 
 if __name__ == "__main__":  # pragma: no cover

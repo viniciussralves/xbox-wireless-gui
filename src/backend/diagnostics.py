@@ -7,6 +7,7 @@ que o mantenedor consegue ler sem pedir 10 comandos ao usuário.
 from __future__ import annotations
 import os
 import platform
+import re
 import subprocess
 
 from backend import __version__, battery, detector, firmware, permissions
@@ -134,6 +135,22 @@ def collect() -> dict:
     return data
 
 
+_MAC_RE = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}[:_-]){5}"
+                     r"[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
+HIDDEN = "[oculto]"
+
+
+def redact(text: str, data: dict) -> str:
+    """Remove MAC, número de série e a pasta pessoal antes de compartilhar."""
+    entries = (data.get("batteries") or []) + (data.get("dongles") or [])
+    for serial in {str(e.get("serial") or "") for e in entries}:
+        if len(serial) >= 4:
+            text = text.replace(serial, HIDDEN)
+    text = _MAC_RE.sub(HIDDEN, text)
+    home = os.path.expanduser("~")
+    return text.replace(home, "~") if len(home) > 1 else text
+
+
 def format_markdown(data: dict | None = None) -> str:
     d = data or collect()
     osd = d.get("os", {})
@@ -181,4 +198,4 @@ def format_markdown(data: dict | None = None) -> str:
     tail = log.tail(40)
     lines += ["", "### Log recente"]
     lines.append(tail.strip() if tail.strip() else "- vazio")
-    return "\n".join(lines) + "\n"
+    return redact("\n".join(lines) + "\n", d)

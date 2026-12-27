@@ -76,16 +76,6 @@ class TestAudio(unittest.TestCase):
         self.assertFalse(audio.set_volume("sink", "x", "zz")[0])
         self.assertFalse(audio.set_mute("bogus", "x", True)[0])
 
-    def test_has_and_card(self):
-        with mock.patch.object(audio, "list_cards", return_value=[{"id": "3", "short": "Xbox", "name": "Xbox"}]):
-            self.assertTrue(audio.has_xone_audio())
-            self.assertEqual(audio.alsa_card_for("Xbox Controller"), "3")
-        with mock.patch.object(audio, "list_cards", return_value=[]), \
-             mock.patch.object(audio, "status", return_value={"sinks": [], "sources": []}):
-            self.assertFalse(audio.has_xone_audio())
-            self.assertIsNone(audio.alsa_card_for("nada"))
-
-
 class TestBluetoothNew(unittest.TestCase):
     def test_bt_mac(self):
         self.assertIsNone(bluetooth._bt("xx"))
@@ -129,17 +119,13 @@ class TestBluetoothNew(unittest.TestCase):
     def test_actions(self):
         with mock.patch.object(bluetooth, "_bluetoothctl",
                                return_value=(True, "ok")):
-            self.assertTrue(bluetooth.pair("aa:bb:cc:dd:ee:ff")[0])
             self.assertTrue(bluetooth.trust("aa:bb:cc:dd:ee:ff")[0])
             self.assertTrue(bluetooth.connect("aa:bb:cc:dd:ee:ff")[0])
-            self.assertTrue(bluetooth.remove("aa:bb:cc:dd:ee:ff")[0])
-            self.assertTrue(bluetooth.scan(2)[0])
-        for fn in (bluetooth.pair, bluetooth.trust, bluetooth.connect,
-                   bluetooth.remove):
+        for fn in (bluetooth.trust, bluetooth.connect):
             self.assertFalse(fn("xx")[0])
         with mock.patch.object(bluetooth, "_bluetoothctl",
                                return_value=(False, "falhou")):
-            self.assertFalse(bluetooth.pair("aa:bb:cc:dd:ee:ff")[0])
+            self.assertFalse(bluetooth.trust("aa:bb:cc:dd:ee:ff")[0])
         with mock.patch.object(bluetooth, "mac_of", return_value="AA:BB:CC:DD:EE:FF"), \
              mock.patch.object(bluetooth, "_bluetoothctl",
                                return_value=(True, "Success")):

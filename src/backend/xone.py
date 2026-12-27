@@ -291,7 +291,9 @@ def set_wakeup(enable: bool) -> tuple[bool, str]:
         return False, str(e)
 
 
-def set_led(cid: str, mode: str, brightness: str) -> tuple[bool, str]:
+def set_led(cid: str, mode: str, brightness: str,
+            interactive: bool = True) -> tuple[bool, str]:
+    """``interactive=False``: só escrita direta, nunca pede senha."""
     if not cid or not _LED_ID_RE.match(cid) or ".." in cid or cid in (".", ".."):
         return False, _("{cid} inválido").format(cid=cid)
     if mode not in VALID_LED_MODES:
@@ -323,7 +325,8 @@ def set_led(cid: str, mode: str, brightness: str) -> tuple[bool, str]:
             f.write(str(bval) + "\n")
         return True, _("LED atualizado")
     except PermissionError:
-        pass
+        if not interactive:
+            return False, _("sem permissão para escrever no LED")
     except OSError as e:
         return False, _("falha ao escrever LED: {e}").format(e=e)
     res = privclient.set_led(cid, mode, str(bval))

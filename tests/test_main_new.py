@@ -4,6 +4,7 @@ import os
 import sys
 import time
 import unittest
+from collections import deque
 from contextlib import redirect_stdout
 from unittest import mock
 
@@ -333,7 +334,7 @@ class MainNewCase(unittest.TestCase):
         self.assertIsNotNone(w._event_refresh_id)
         w._event_refresh()
         with mock.patch.object(w, "get_visible", return_value=True), \
-             mock.patch.object(w, "on_refresh") as r:
+             mock.patch.object(w, "refresh_async") as r:
             w._event_refresh()
             r.assert_called()
         with mock.patch.object(main.remap, "open_tool",
@@ -490,7 +491,7 @@ class MainNewCase(unittest.TestCase):
     def test_tester_copy(self):
         class Fake:
             _state = main.inputs.new_state()
-            _raw = main.deque(["KEY A=1"])
+            _raw = deque(["KEY A=1"])
             get_clipboard = mock.Mock()
         main.TesterWindow._on_copy_state(Fake(), None)
         self.assertTrue(Fake.get_clipboard.called)
