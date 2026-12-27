@@ -184,6 +184,17 @@ class TestGapPermissions(unittest.TestCase):
         self.assertIn("xboxwireless", permissions.RULE_CONTENT)
         self.assertNotIn("chgrp input", permissions.RULE_CONTENT)
         self.assertIn('TAG+="uaccess"', permissions.RULE_CONTENT)
+        # no boot o xone-dongle só é vinculado no evento bind, e a cópia
+        # embutida precisa ter as mesmas regras do arquivo empacotado
+        def rules(text):
+            return [l for l in text.splitlines() if l.startswith("ACTION")]
+        with open(os.path.join(os.path.dirname(__file__), "..", "data",
+                               permissions.RULE_NAME), encoding="utf-8") as f:
+            packaged = rules(f.read())
+        self.assertEqual(rules(permissions.RULE_CONTENT), packaged)
+        dongle = [l for l in packaged if 'DRIVER=="xone-dongle"' in l]
+        self.assertEqual(len(dongle), 1)
+        self.assertIn('ACTION=="add|change|bind"', dongle[0])
 
     def test_primary_control_group(self):
         class G:

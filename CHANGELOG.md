@@ -3,6 +3,13 @@
 Todas as mudanças relevantes deste projeto seguem um formato simples,
 inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não lançado]
+
+### Corrigido
+- Regra udev: a permissão de `pairing` e `poweroff` do dongle não era aplicada
+  no boot, porque o evento `bind` não estava coberto. Quem já instalou a regra
+  precisa instalá-la de novo (botão “Ajustar”).
+
 ## [0.3.0] — 2026-11-07
 
 ### Adicionado
