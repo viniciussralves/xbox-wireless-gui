@@ -168,6 +168,17 @@ viewswitcherbar button:checked { color: @accent_color; }
     background-image: radial-gradient(circle at 50% 42%,
         alpha(@accent_bg_color, .30), alpha(@accent_bg_color, 0) 60%);
 }
+/* --- explicacoes: marca discreta e balao ao passar o mouse --- */
+.info-mark { opacity: .50; }
+row:hover .info-mark, .info-mark:hover { opacity: 1; color: @accent_color; }
+tooltip, tooltip.background {
+    background-color: #1c2720;
+    color: @window_fg_color;
+    border: 1px solid alpha(@accent_color, .55);
+    border-radius: 10px;
+}
+tooltip > box { padding: 6px 8px; }
+.unit { opacity: .75; }
 .readout { font-family: monospace; font-size: 9.5pt; opacity: .82; }
 """
 
@@ -280,6 +291,34 @@ def a11y_label(widget, text: str):
         pass
 
 
+def info_mark(text: str = "") -> Gtk.Image:
+    """Ícone cuja explicação aparece num balão ao passar o mouse."""
+    mark = Gtk.Image.new_from_icon_name("help-about-symbolic")
+    mark.add_css_class("info-mark")
+    mark.set_valign(Gtk.Align.CENTER)
+    set_mark_text(mark, text)
+    return mark
+
+
+def set_mark_text(mark: Gtk.Image, text: str):
+    mark.set_tooltip_text(text)
+    a11y_label(mark, text)
+
+
+def explain(row, text: str):
+    """Troca o subtítulo explicativo de uma linha por um balão.
+
+    O balão vale para a linha toda; a marca fica antes dos controles.
+    """
+    mark = info_mark(text)
+    row.add_suffix(mark)
+    mark.get_parent().reorder_child_after(mark, None)
+    if not isinstance(row, Adw.ExpanderRow):  # senão cobriria as filhas
+        row.set_tooltip_text(text)
+    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [text])
+    return row
+
+
 class EmptyState(Gtk.Box):
     """Ícone, título e explicação para uma lista vazia.
 
@@ -290,7 +329,7 @@ class EmptyState(Gtk.Box):
     def __init__(self, icon_name: str):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(48)
+        icon.set_pixel_size(64)
         icon.add_css_class("dim-label")
         self._title = Gtk.Label()
         self._title.add_css_class("title-4")
@@ -298,8 +337,12 @@ class EmptyState(Gtk.Box):
         for label in (self._title, self._description):
             label.set_wrap(True)
             label.set_justify(Gtk.Justification.CENTER)
+        self._mark = info_mark()
+        heading = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        heading.append(self._title)
+        heading.append(self._mark)
         self.append(icon)
-        self.append(self._title)
+        self.append(heading)
         self.append(self._description)
 
     def set_title(self, text: str):
@@ -308,8 +351,12 @@ class EmptyState(Gtk.Box):
     def get_title(self) -> str:
         return self._title.get_text()
 
-    def set_description(self, text: str):
+    def set_description(self, text: str, problem: bool = False):
+        """Só um problema fica escrito na tela; o resto vai para o balão."""
         self._description.set_text(text)
+        self._description.set_visible(problem)
+        self._mark.set_visible(not problem)
+        set_mark_text(self._mark, text)
 
     def get_description(self) -> str:
         return self._description.get_text()
