@@ -1,6 +1,6 @@
 # Maintainer: theone <viniciussralves92@gmail.com>
 pkgname=xbox-wireless-gui
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
 pkgdesc="GTK4 interface for the Xbox Wireless Adapter (xone/xow)"
 arch=('any')
@@ -33,11 +33,8 @@ package() {
   install -Dm644 src/main.py "$pkgdir/usr/share/xbox-wireless-gui/main.py"
   install -d "$pkgdir/usr/share/xbox-wireless-gui/backend"
   install -m644 src/backend/*.py "$pkgdir/usr/share/xbox-wireless-gui/backend/"
-  # src/ui não existe nos tarballs até a 0.3.0
-  if [ -d src/ui ]; then
-    install -d "$pkgdir/usr/share/xbox-wireless-gui/ui"
-    install -m644 src/ui/*.py "$pkgdir/usr/share/xbox-wireless-gui/ui/"
-  fi
+  install -d "$pkgdir/usr/share/xbox-wireless-gui/ui"
+  install -m644 src/ui/*.py "$pkgdir/usr/share/xbox-wireless-gui/ui/"
   install -Dm644 src/backend/privhelper.py "$pkgdir/usr/share/xbox-wireless-gui/"
   install -Dm755 data/xbox-wireless-gui-helper "$pkgdir/usr/libexec/xbox-wireless-gui-helper"
   printf '#!/bin/sh\nexec python3 /usr/share/xbox-wireless-gui/main.py "$@"\n' \
