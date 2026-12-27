@@ -3,7 +3,7 @@
 Todas as mudanças relevantes deste projeto seguem um formato simples,
 inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
-## [Não lançado]
+## [0.4.0] — 2026-12-27
 
 ### Corrigido
 - Regra udev: a permissão de `pairing` e `poweroff` do dongle não era aplicada

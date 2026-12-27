@@ -1,5 +1,5 @@
 Name:           xbox-wireless-gui
-Version:        0.3.0
+Version:        0.4.0
 Release:        1%{?dist}
 Summary:        Interface GTK para Xbox Wireless Adapter (xone/xow)
 License:        GPL-3.0-or-later
@@ -138,6 +138,9 @@ systemctl daemon-reload &>/dev/null || :
 %{_datadir}/locale/*/LC_MESSAGES/xbox-wireless-gui.mo
 
 %changelog
+* Sun Dec 27 2026 theone <viniciussralves92@gmail.com> - 0.4.0-1
+- Interface redesenhada, correções no helper D-Bus, na regra udev, no modo
+  segundo plano e no empacotamento
 * Sat Nov 07 2026 theone <viniciussralves92@gmail.com> - 0.3.0-1
 - Atualização por eventos, helper D-Bus/polkit dedicado, API D-Bus,
   histórico de bateria, logging/journald, acessibilidade, background

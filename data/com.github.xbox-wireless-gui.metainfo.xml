@@ -72,6 +72,11 @@
     <display_length compare="ge">360</display_length>
   </requires>
   <releases>
+    <release version="0.4.0" date="2026-12-27">
+      <description>
+        <p>Interface redesenhada, com o desenho do controle conectado no testador (Xbox One ou Series), e correções no helper D-Bus, nas permissões após reiniciar, no modo segundo plano, no áudio e no Bluetooth.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-11-07">
       <description>
         <p>Atualização orientada a eventos, helper D-Bus/polkit dedicado, API D-Bus, histórico de bateria, logging/journald, acessibilidade, serviço em segundo plano, integração com input-remapper e empacotamento Debian/AUR.</p>

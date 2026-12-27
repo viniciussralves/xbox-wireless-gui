@@ -1,3 +1,11 @@
+xbox-wireless-gui (0.4.0) unstable; urgency=medium
+
+  * Redesigned interface; controller drawing matching the connected model.
+  * Fixes for the D-Bus helper, the udev rule at boot, background mode,
+    audio and Bluetooth, and the Debian package build.
+
+ -- theone <viniciussralves92@gmail.com>  Sun, 27 Dec 2026 13:40:00 -0300
+
 xbox-wireless-gui (0.3.0) unstable; urgency=medium
 
   * Event-driven refresh, dedicated D-Bus/polkit helper and D-Bus API.
