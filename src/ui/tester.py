@@ -1,6 +1,5 @@
 """Testador de botões ao vivo."""
 from __future__ import annotations
-import math
 import os
 from collections import deque
 
@@ -10,10 +9,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib, Gdk  # noqa: E402
 
-from backend import inputs, prefs
+from backend import inputs, models, prefs
 from backend.i18n import _
 from backend.rumble import is_virtual_pad
-from ui.widgets import UI_FONT_CANVAS, a11y_label, content_clamp, window_header
+from ui import controller_art
+from ui.widgets import a11y_label, content_clamp, window_header
 
 
 class TesterWindow(Adw.Window):
@@ -21,17 +21,20 @@ class TesterWindow(Adw.Window):
 
     def __init__(self, parent: Gtk.Window, initial_path: str | None = None):
         super().__init__(transient_for=parent, title=_("Testar controle"))
-        self.set_default_size(680, 640)
+        self.set_default_size(680, 680)
+        self.set_size_request(360, 360)
         self._dev = None
         self._limits: dict[int, tuple[int, int]] = {}
         self._state = inputs.new_state()
         self._watch_id: int | None = None
         self._devices: list[dict] = []
-        self._raw: deque[str] = deque(maxlen=14)
+        self._raw: deque[str] = deque(maxlen=6)
+        self._family = "one"
         self._prefs = prefs.get_prefs()
 
         header = window_header(_("Testar controle"),
                                _("aperte os botões do controle"))
+        self.window_title = header.get_title_widget()
         reload_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
         reload_btn.add_css_class("btn-icon")
         reload_btn.set_tooltip_text(_("Procurar gamepads novamente"))
@@ -50,17 +53,12 @@ class TesterWindow(Adw.Window):
         self.dropdown.set_tooltip_text(_("Dispositivo de entrada"))
         self._loading_devices = False
         self.dropdown.connect("notify::selected", self._on_device_selected)
-        dev_row = Adw.ActionRow(title=_("Controle"))
-        dev_row.add_suffix(self.dropdown)
-        dev_row.set_activatable(False)
+        self.dropdown.set_halign(Gtk.Align.CENTER)
 
         self.area = Gtk.DrawingArea()
-        self.area.set_content_width(520)
-        self.area.set_content_height(300)
+        self.area.set_content_width(300)
+        self.area.set_content_height(340)
         self.area.set_hexpand(True)
-        self.area.set_vexpand(False)
-        self.area.set_halign(Gtk.Align.CENTER)
-        self.area.set_valign(Gtk.Align.CENTER)
         self.area.set_draw_func(self._draw, None)
         self.area.set_accessible_role(Gtk.AccessibleRole.IMG)
         self.area.update_property(
@@ -77,8 +75,6 @@ class TesterWindow(Adw.Window):
         self.axis_label.add_css_class("dim")
         self.axis_label.set_wrap(True)
 
-        device_group = Adw.PreferencesGroup()
-        device_group.add(dev_row)
         settings_group = Adw.PreferencesGroup(title=_("Ajuste"))
         # zona morta dos analógicos (só afeta o testador)
         self.dz_scale = Gtk.Scale.new_with_range(
@@ -96,13 +92,13 @@ class TesterWindow(Adw.Window):
         settings_group.add(dz_row)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        content.append(device_group)
+        content.append(self.dropdown)
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         panel.add_css_class("panel")
         panel.append(self.area)
         panel.append(self.status_label)
         panel.append(self.axis_label)
-        self.raw_label = Gtk.Label(label=_("eventos evdev aparecem aqui"))
+        self.raw_label = Gtk.Label(label=_("os últimos eventos aparecem aqui"))
         self.raw_label.add_css_class("dim")
         self.raw_label.set_wrap(True)
         self.raw_label.set_selectable(True)
@@ -117,14 +113,14 @@ class TesterWindow(Adw.Window):
                 if _attr.startswith(("BTN_", "ABS_HAT")):
                     _rev.setdefault(getattr(_ec, _attr), _attr)
             map_exp = Adw.ExpanderRow(title=_("Mapeamento"),
-                                      subtitle=_("código evdev → botão do desenho"))
+                                      subtitle=_("código do sistema → botão do desenho"))
             for _code, _name in sorted(inputs.key_map().items(),
                                        key=lambda kv: kv[1]):
                 _row = Adw.ActionRow(title=_name.upper(),
                                      subtitle=str(_rev.get(_code, _code)))
                 _row.set_activatable(False)
                 map_exp.add_row(_row)
-            map_group = Adw.PreferencesGroup(title=_("Referência evdev"))
+            map_group = Adw.PreferencesGroup(title=_("Referência técnica"))
             map_group.add(map_exp)
             content.append(map_group)
         except ImportError:
@@ -150,7 +146,7 @@ class TesterWindow(Adw.Window):
         try:
             self._devices = inputs.list_devices()
             self.dev_list.splice(0, self.dev_list.get_n_items(),
-                                 [f"{d['name']}  ({d['path']})" for d in self._devices])
+                                 self._device_names())
             idx = 0
             if initial_path:
                 for i, d in enumerate(self._devices):
@@ -164,6 +160,7 @@ class TesterWindow(Adw.Window):
                         break
             if self._devices:
                 self.dropdown.set_selected(idx)
+            self.dropdown.set_visible(len(self._devices) > 1)
         finally:
             self._loading_devices = False
         # abertura única e explícita (set_selected acima foi ignorado de propósito)
@@ -171,7 +168,18 @@ class TesterWindow(Adw.Window):
             self._open(self._devices[idx]["path"])
         else:
             self._stop()
-            self.status_label.set_text(_("Nenhum gamepad evdev encontrado (python3-evdev instalado?)"))
+            self.status_label.set_text(_("Nenhum controle encontrado (o python3-evdev está instalado?)"))
+
+    def _device_names(self) -> list[str]:
+        """Só o nome; o caminho desempata quando há dois iguais."""
+        names = [d["name"] for d in self._devices]
+        return [f"{n}  ({d['path']})" if names.count(n) > 1 else n
+                for n, d in zip(names, self._devices)]
+
+    def _set_model(self, device: dict):
+        name, self._family = models.identify(
+            device.get("vendor"), device.get("product"), device.get("keys"))
+        self.window_title.set_subtitle(name)
 
     def _on_device_selected(self, dd, _pspec):
         if self._loading_devices:
@@ -224,7 +232,10 @@ class TesterWindow(Adw.Window):
                 os.set_blocking(dev.fd, False)
             except Exception:  # noqa: BLE001
                 pass
-            limits = next((d["limits"] for d in self._devices if d["path"] == path), {})
+            device = next((d for d in self._devices if d["path"] == path), {})
+            limits = device.get("limits", {})
+            self._set_model(device)
+            self.dropdown.set_tooltip_text(path)
             self._dev = dev
             self._limits = limits
             self._state = inputs.new_state(dev.name, path)
@@ -245,7 +256,7 @@ class TesterWindow(Adw.Window):
             self.area.queue_draw()
         except PermissionError:
             self.status_label.set_text(
-                _("Sem permissão em {path} (uaccess/udev ou grupo xboxwireless)").format(path=path))
+                _("Sem permissão para ler o controle (veja Ajustes → Permissões)").format(path=path))
         except OSError as e:
             self.status_label.set_text(_("Falha ao abrir {path}: {e}").format(path=path, e=e))
 
@@ -323,7 +334,7 @@ class TesterWindow(Adw.Window):
             hx, hy = self._state.get("hat", (0, 0))
             if hx or hy:
                 self.status_label.set_text(
-                    _("D-Pad: x={x:+d} y={y:+d}").format(x=hx, y=hy))
+                    _("Direcional: x={x:+d} y={y:+d}").format(x=hx, y=hy))
             else:
                 self.status_label.set_text(_("Nenhum botão pressionado"))
         s = self._state
@@ -350,190 +361,18 @@ class TesterWindow(Adw.Window):
         except Exception:  # noqa: BLE001
             pass
 
-    # ---- desenho minimalista: grade quadrada, sem silhueta ----
     def _draw(self, _area, cr, w: int, h: int, _data):
-        s = self._state
-        # cor do tema (funciona no claro e no escuro)
+        # cores do tema (funciona no claro e no escuro) e de destaque
         try:
-            fg = _area.get_style_context().get_color()
-            FR, FG, FB = fg.red, fg.green, fg.blue
+            color = _area.get_style_context().get_color()
+            fg = (color.red, color.green, color.blue)
         except Exception:  # noqa: BLE001
-            FR, FG, FB = 0.55, 0.55, 0.57
-        THIN, BOLD = 1.6, 3.2
-        ON = (0.19, 0.82, 0.35)  # verde do botão acionado
-        # padrão único: retangular, borda arredondada, simétrico
-        BTN_W, BTN_H, BTN_R = 44, 32, 8
-
-        scale = min(w / 520.0, h / 360.0)
-        cr.save()
-        cr.translate((w - 520 * scale) / 2.0, (h - 360 * scale) / 2.0)
-        cr.scale(scale, scale)
-        cr.set_line_cap(1)  # round
-        cr.set_line_join(1)  # round
-
-        def stroke(on: bool = False):
-            if on:
-                # botão acionado: halo translúcido + traço sólido (efeito "aceso")
-                lw = cr.get_line_width()
-                saved = cr.copy_path()
-                cr.set_source_rgba(*ON, 0.22)
-                cr.set_line_width(lw + 7)
-                cr.stroke()
-                cr.append_path(saved)
-                cr.set_line_width(lw)
-                cr.set_source_rgb(*ON)
-                cr.stroke()
-            else:
-                cr.set_source_rgb(FR, FG, FB)
-                cr.stroke()
-
-        def text(x, y, label, size=UI_FONT_CANVAS, on: bool = False):
-            cr.new_path()  # show_text deixa current-point; isola o caminho
-            if on:
-                cr.set_source_rgb(*ON)
-            else:
-                cr.set_source_rgb(FR, FG, FB)
-            cr.set_font_size(size)
-            ext = cr.text_extents(label)
-            cr.move_to(x - ext.width / 2 - ext.x_bearing, y + ext.height / 2)
-            cr.show_text(label)
-
-        def rrect(x, y, w_, h_, r):
-            """Retângulo padrão com borda arredondada."""
-            r = min(r, w_ / 2.0, h_ / 2.0)
-            cr.new_path()
-            cr.move_to(x + r, y)
-            cr.line_to(x + w_ - r, y)
-            cr.arc(x + w_ - r, y + r, r, -math.pi / 2, 0)
-            cr.line_to(x + w_, y + h_ - r)
-            cr.arc(x + w_ - r, y + h_ - r, r, 0, math.pi / 2)
-            cr.line_to(x + r, y + h_)
-            cr.arc(x + r, y + h_ - r, r, math.pi / 2, math.pi)
-            cr.line_to(x, y + r)
-            cr.arc(x + r, y + r, r, math.pi, math.pi * 1.5)
-            cr.close_path()
-
-        def rbutton(x, y, w_=None, h_=None, label="", active=False, size=UI_FONT_CANVAS):
-            """Botão retangular padrão; ativo ganha anel interno verde."""
-            w_ = BTN_W if w_ is None else w_
-            h_ = BTN_H if h_ is None else h_
-            cr.new_path()
-            cr.set_line_width(BOLD if active else THIN)
-            rrect(x, y, w_, h_, BTN_R)
-            stroke(active)
-            if active:
-                cr.set_line_width(1.2)
-                rrect(x + 4, y + 4, w_ - 8, h_ - 8, max(BTN_R - 3, 2))
-                stroke(True)
-            text(x + w_ / 2, y + h_ / 2 + 0.5, label, size, active)
-
-        # ---- LT / RT (barras arredondadas, simétricas) ----
-        for i, (key, x) in enumerate((("lt", 40), ("rt", 370))):
-            v = s["lt"] if key == "lt" else s["rt"]
-            on = v > 0.05
-            cr.new_path()
-            cr.set_line_width(BOLD if on else THIN)
-            rrect(x, 26, 110, 14, 7)
-            stroke(on)
-            if v > 0.01:
-                cr.new_path()
-                cr.set_line_width(2.0)
-                cr.move_to(x + 6, 33)
-                cr.line_to(x + 6 + 98 * v, 33)
-                stroke(True)
-            text(x + 55, 14, f"LT {s['lt']:.0%}" if i == 0 else f"RT {s['rt']:.0%}", UI_FONT_CANVAS, on)
-
-        # ---- LB / View / Xbox / Menu / RB (padrão 44x32, simétricos) ----
-        rbutton(60, 58, label="LB", active=s["lb"])
-        rbutton(416, 58, label="RB", active=s["rb"])
-        rbutton(238, 58, label="Xbox", active=s["xbox"])
-        # View: retangular + dois quadradinhos
-        cr.new_path()
-        cr.set_line_width(BOLD if s["back"] else THIN)
-        rrect(172, 62, BTN_W, BTN_H, BTN_R)
-        stroke(s["back"])
-        for qx, qy in ((187, 71), (191, 75)):
-            cr.set_line_width(1.2)
-            rrect(qx, qy, 7, 7, 2)
-            stroke(s["back"])
-        # Menu: retangular + hambúrguer
-        cr.new_path()
-        cr.set_line_width(BOLD if s["start"] else THIN)
-        rrect(304, 62, BTN_W, BTN_H, BTN_R)
-        stroke(s["start"])
-        for yy in (71, 78, 85):
-            cr.new_path()
-            cr.set_line_width(1.4)
-            cr.move_to(314, yy)
-            cr.line_to(336, yy)
-            stroke(s["start"])
-
-        # ---- analógicos: poço + botão retangular padrão ----
-        for key, wx, wy, ax, ay in (("l3", 40, 118, "lx", "ly"),
-                                     ("r3", 200, 225, "rx", "ry")):
-            on = bool(s[key])
-            cr.new_path()
-            cr.set_line_width(BOLD if on else THIN)
-            cr.rectangle(wx, wy, 115, 115)
-            stroke(on)
-            cx, cy = wx + 57.5, wy + 57.5
-            cr.new_path()  # mira central
-            cr.set_line_width(1.0)
-            cr.move_to(cx - 12, cy)
-            cr.line_to(cx + 12, cy)
-            cr.move_to(cx, cy - 12)
-            cr.line_to(cx, cy + 12)
-            stroke(on)
-            kx = cx + s[ax] * 24
-            ky = cy + s[ay] * 24
-            cr.new_path()
-            cr.set_line_width(2.2 if on else THIN)
-            rrect(kx - 20, ky - 16, 40, 32, 8)
-            stroke(on)
-
-        # ---- D-Pad: cruz de retangulares padrão ----
-        dx, dy, g = 74, 282, 6
-        for ox, oy, hv in ((0, -(BTN_H + g), (0, -1)),
-                           (0, BTN_H + g, (0, 1)),
-                           (-(BTN_W + g), 0, (-1, 0)),
-                           (BTN_W + g, 0, (1, 0)),
-                           (0, 0, None)):
-            hx, hy = s.get("hat", (0, 0))
-            on = (hx, hy) == hv if hv else False
-            cr.new_path()
-            cr.set_line_width(BOLD if on else THIN)
-            rrect(dx + ox, dy + oy, BTN_W, BTN_H, BTN_R)
-            stroke(on)
-        cr.new_path()  # miolo
-        cr.set_source_rgb(FR, FG, FB)
-        cr.rectangle(dx + BTN_W / 2 - 2, dy + BTN_H / 2 - 2, 4, 4)
-        cr.fill()
-
-        # ---- ABXY: losango de retangulares padrão ----
-        rbutton(405, 124, label="Y", active=s["y"])
-        rbutton(363, 166, label="X", active=s["x"])
-        rbutton(447, 166, label="B", active=s["b"])
-        rbutton(405, 208, label="A", active=s["a"])
-
-        # ---- Share (pílula + seta; acende se o driver expuser) ----
-        share_on = bool(s.get("share"))
-        cr.new_path()
-        cr.set_line_width(BOLD if share_on else THIN)
-        cx, cy, hw, hh = 387, 297, 33, 12
-        cr.move_to(cx - hw + hh, cy - hh)
-        cr.line_to(cx + hw - hh, cy - hh)
-        cr.arc(cx + hw - hh, cy, hh, -math.pi / 2, math.pi / 2)
-        cr.line_to(cx - hw + hh, cy + hh)
-        cr.arc(cx - hw + hh, cy, hh, math.pi / 2, math.pi * 1.5)
-        cr.close_path()
-        stroke(share_on)
-        cr.new_path()
-        cr.set_line_width(1.4)
-        cr.move_to(cx, cy + 5)
-        cr.line_to(cx, cy - 5)
-        cr.move_to(cx - 4, cy - 1)
-        cr.line_to(cx, cy - 6)
-        cr.line_to(cx + 4, cy - 1)
-        stroke(share_on)
-
-        cr.restore()
+            fg = (0.55, 0.55, 0.57)
+        accent = (0.19, 0.82, 0.35)
+        try:  # libadwaita 1.6+
+            rgba = Adw.StyleManager.get_default().get_accent_color_rgba()
+            accent = (rgba.red, rgba.green, rgba.blue)
+        except AttributeError:
+            pass
+        controller_art.draw(cr, w, h, self._state,
+                            getattr(self, "_family", "one"), fg, accent)

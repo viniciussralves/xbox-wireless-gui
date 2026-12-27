@@ -37,6 +37,8 @@ def find_gamepads() -> list[dict]:
             out.append({"path": path, "name": name,
                         "phys": getattr(d, "phys", "") or "",
                         "uniq": getattr(d, "uniq", "") or "",
+                        "vendor": getattr(getattr(d, "info", None), "vendor", 0),
+                        "product": getattr(getattr(d, "info", None), "product", 0),
                         "has_rumble": 0x15 in caps or any("FF_" in str(c) for c in caps)})
         except OSError:
             continue
@@ -73,7 +75,7 @@ def rumble(path: str, duration_ms: int = 600, strong: int = 0x8000, weak: int = 
                 pass
         return True, _("vibração enviada em {path}").format(path=path)
     except PermissionError:
-        return False, _("sem permissão em {path} (regra udev/uaccess ou grupo xboxwireless)").format(path=path)
+        return False, _("sem permissão para vibrar (veja Ajustes → Permissões)").format(path=path)
     except Exception as e:  # noqa: BLE001
         return False, str(e)
 

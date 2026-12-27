@@ -118,7 +118,7 @@ def install(driver: str) -> tuple[bool, str]:
         return False, _("script de firmware não encontrado (instale o xone/xow primeiro)")
     pkexec = _pkexec()
     if not pkexec:
-        return False, _("pkexec não encontrado")
+        return False, _("não há como pedir a senha de administrador (pkexec ausente)")
     try:
         r = subprocess.run([pkexec, script, SKIP_FLAG],
                            capture_output=True, text=True, timeout=600)

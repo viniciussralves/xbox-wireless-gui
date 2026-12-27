@@ -509,7 +509,7 @@ class MainNewCase(unittest.TestCase):
         self.assertEqual(main.battery_level_text({"level_en": "high"}), "alto")
         with mock.patch.object(main.bluetooth, "is_bluetooth",
                                side_effect=RuntimeError("x")):
-            self.assertEqual(main.connection_kind("/p", None), "USB/evdev")
+            self.assertEqual(main.connection_kind("/p", None), "USB")
         self.assertEqual(main.connection_kind(None, None), "desconhecido")
         self.assertIsNone(main.power_index(None))
         self.assertIsNone(main.power_index("gipX"))

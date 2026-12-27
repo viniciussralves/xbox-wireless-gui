@@ -196,11 +196,15 @@ def list_devices() -> list[dict]:
         try:
             d = InputDevice(p["path"])
             limits: dict[int, tuple[int, int]] = {}
-            for code, info in d.capabilities(absinfo=True).get(ecodes.EV_ABS, []):
+            caps = d.capabilities(absinfo=True)
+            for code, info in caps.get(ecodes.EV_ABS, []):
                 limits[code] = (info.min, info.max)
             out.append({"path": p["path"], "name": p["name"],
                         "phys": getattr(d, "phys", "") or "",
                         "has_rumble": p.get("has_rumble", False),
+                        "vendor": getattr(getattr(d, "info", None), "vendor", 0),
+                        "product": getattr(getattr(d, "info", None), "product", 0),
+                        "keys": list(caps.get(ecodes.EV_KEY, [])),
                         "limits": limits})
         except OSError:
             out.append({"path": p["path"], "name": p["name"],

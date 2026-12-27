@@ -194,7 +194,7 @@ def list_batteries() -> list[dict]:
                 continue
         return out
     except Exception as e:  # noqa: BLE001
-        return [{"device": _("UPower indisponível"), "percentage": -1,
+        return [{"device": _("Bateria indisponível"), "percentage": -1,
                  "state": str(e), "kind": "?", "level": "?",
                  "native_path": "", "serial": "", "icon": "",
                  "time_empty": 0, "time_full": 0}]

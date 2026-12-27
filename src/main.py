@@ -14,7 +14,7 @@ from gi.repository import Gtk, Adw, Gio, GLib, Gdk  # noqa: E402
 
 from backend import bluetooth, detector, firmware, permissions, prefs, updates
 from backend import xone, xow, battery, rumble, audio, diagnostics, profiles
-from backend import api, log, monitor, remap
+from backend import api, log, models, monitor, remap
 from backend.battery import display_pct as battery_pct
 from backend.battery import is_low as battery_is_low
 from backend.battery import is_reliable as battery_is_reliable
@@ -73,15 +73,22 @@ def battery_level_text(b: dict) -> str:
 
 def connection_kind(pad_path: str | None, led_id: str | None) -> str:
     if led_id:
-        return _("Dongle xone")
+        return _("Adaptador sem fio")
     if pad_path:
         try:
             if bluetooth.is_bluetooth(pad_path):
                 return _("Bluetooth")
         except Exception:  # noqa: BLE001
             pass
-        return _("USB/evdev")
+        return _("USB")
     return _("desconhecido")
+
+
+def model_name(pad: dict | None) -> str:
+    """"Xbox One S", "Xbox Series X|S"... ou a conexão, sem dispositivo."""
+    if not pad:
+        return _("Adaptador sem fio")
+    return models.identify(pad.get("vendor"), pad.get("product"))[0]
 
 
 def power_index(led_id: str | None) -> int | None:
@@ -140,53 +147,44 @@ class ControllerCard(Adw.ExpanderRow):
         self.add_suffix(self.bat_chip)
         self.set_expanded(False)
 
+        # os botões principais têm todos a mesma largura
+        self._buttons = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+
         # --- informações / identificação ---
-        info_parts = [self.connection]
+        # pelo adaptador, o subtítulo do cartão já diz como está ligado
+        info_parts = [] if led_id and self.serial else [self.connection]
         if self.serial:
-            info_parts.append(_("serial {s}").format(s=self.serial))
-        self.info_row = Adw.ActionRow(title=_("Informações"),
-                                      subtitle=" • ".join(info_parts))
-        self.info_row.set_activatable(False)
-        if self.serial:
-            rename_btn = Gtk.Button(label=_("Renomear"))
-            rename_btn.add_css_class("btn-std")
-            rename_btn.set_valign(Gtk.Align.CENTER)
-            rename_btn.connect("clicked", self._on_rename)
-            self.info_row.add_suffix(rename_btn)
-        copy_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
-        copy_btn.add_css_class("btn-icon")
-        copy_btn.set_tooltip_text(_("Copiar informações do controle"))
-        a11y_label(copy_btn, _("Copiar informações do controle"))
-        copy_btn.add_css_class("btn-icon")
-        copy_btn.set_valign(Gtk.Align.CENTER)
-        copy_btn.connect("clicked", self._on_copy_info)
+            info_parts.append(_("Nº de série {s}").format(s=self.serial))
+        self.info_row = self._row(_("Informações"),
+                                  "help-about-symbolic",
+                                  " • ".join(info_parts))
+        copy_btn = self._icon_button("edit-copy-symbolic",
+                                     _("Copiar informações do controle"),
+                                     self._on_copy_info)
         self.info_row.add_suffix(copy_btn)
+        if self.serial:
+            self.info_row.add_suffix(self._action_button(
+                _("Renomear"), "document-edit-symbolic", self._on_rename))
         self.add_row(self.info_row)
 
         # --- bateria ---
         self.bat_icon = Gtk.Image.new_from_icon_name("battery-missing-symbolic")
-        self.bat_icon.set_pixel_size(28)
         self.bat_bar = Gtk.LevelBar(min_value=0, max_value=100)
+        self.bat_bar.set_size_request(56, -1)
         self.bat_bar.set_hexpand(True)
         self.bat_bar.set_valign(Gtk.Align.CENTER)
+        # só aparece com porcentagem medida: o nível já está no texto
         self.bat_label = Gtk.Label()
         self.bat_label.add_css_class("bat-pct")
-        self.bat_label.set_markup('<b>—</b>')
-        bat_box = Gtk.Box(spacing=10)
-        bat_box.append(self.bat_icon)
-        bat_box.append(self.bat_bar)
-        bat_box.append(self.bat_label)
+        self.bat_label.set_visible(False)
         self.battery_native = ""
-        hist_btn = Gtk.Button.new_from_icon_name("document-open-recent-symbolic")
-        hist_btn.add_css_class("btn-icon")
-        hist_btn.set_tooltip_text(_("Histórico de bateria"))
-        a11y_label(hist_btn, _("Histórico de bateria"))
-        hist_btn.add_css_class("btn-icon")
-        hist_btn.set_valign(Gtk.Align.CENTER)
-        hist_btn.connect("clicked", self._on_battery_history)
-        bat_box.append(hist_btn)
-        self.bat_row = Adw.ActionRow(title=_("Bateria"), subtitle=_("via UPower"))
-        self.bat_row.add_suffix(bat_box)
+        self.bat_row = Adw.ActionRow(title=_("Bateria"), subtitle=_("sem dados ainda"))
+        self.bat_row.add_prefix(self.bat_icon)
+        self.bat_row.add_suffix(self.bat_bar)
+        self.bat_row.add_suffix(self.bat_label)
+        self.bat_row.add_suffix(self._action_button(
+            _("Histórico"), "document-open-recent-symbolic",
+            self._on_battery_history))
         self.bat_row.set_activatable(False)
         self.add_row(self.bat_row)
 
@@ -215,36 +213,26 @@ class ControllerCard(Adw.ExpanderRow):
             self.led_scale.set_size_request(140, -1)
             self.led_scale.set_valign(Gtk.Align.CENTER)
             self.led_scale.set_draw_value(True)
-            apply_btn = Gtk.Button(label=_("Aplicar"))
-            apply_btn.add_css_class("suggested-action")
-            apply_btn.add_css_class("btn-std")
-            apply_btn.set_valign(Gtk.Align.CENTER)
-            apply_btn.connect("clicked", self._on_led_apply)
-            self.apply_btn = apply_btn
-            bright_row = Adw.ActionRow(title=_("Brilho do LED"))
+            bright_row = self._row(_("Brilho do LED"),
+                                   "display-brightness-symbolic")
             bright_row.add_suffix(self.led_scale)
-            bright_row.set_activatable(False)
             self.add_row(bright_row)
-            led_box = Gtk.Box(spacing=8)
-            led_box.append(self.led_mode)
-            led_box.append(apply_btn)
-            led_row = Adw.ActionRow(title=_("Efeito"))
-            led_row.add_suffix(led_box)
-            led_row.set_activatable(False)
+            led_row = self._row(_("Efeito"), "media-playlist-repeat-symbolic")
+            led_row.add_suffix(self.led_mode)
+            self.apply_btn = self._action_button(
+                _("Aplicar"), "object-select-symbolic", self._on_led_apply,
+                "suggested-action")
+            led_row.add_suffix(self.apply_btn)
             self.add_row(led_row)
 
         # --- energia: desligar o controle pelo sysfs do xone ---
         if self.power_index is not None:
-            off_btn = Gtk.Button(label=_("Desligar"))
-            off_btn.add_css_class("destructive-action")
-            off_btn.add_css_class("btn-std")
-            off_btn.set_valign(Gtk.Align.CENTER)
-            off_btn.connect("clicked", self._on_poweroff)
-            off_row = Adw.ActionRow(
-                title=_("Desligar controle"),
-                subtitle=_("para religar, aperte o botão Xbox"))
-            off_row.add_suffix(off_btn)
-            off_row.set_activatable(False)
+            off_row = self._row(_("Desligar controle"),
+                                "system-shutdown-symbolic",
+                                _("para religar, aperte o botão Xbox"))
+            off_row.add_suffix(self._action_button(
+                _("Desligar"), "system-shutdown-symbolic", self._on_poweroff,
+                "destructive-action"))
             self.add_row(off_row)
 
         # --- vibração (teste dos dois motores separadamente) ---
@@ -259,36 +247,56 @@ class ControllerCard(Adw.ExpanderRow):
             b = Gtk.Button(label=label)
             b.connect("clicked", lambda _b, m=motor: self._on_vibrate_motor(m))
             vib_box.append(b)
-        vib_row = Adw.ActionRow(title=_("Vibrar"))
+        vib_row = self._row(_("Vibrar"), "phone-symbolic")
         vib_row.add_suffix(vib_box)
-        vib_row.set_activatable(False)
         self.add_row(vib_row)
         self._vib_btn = vib_btn
 
         # --- testador de botões (desenho do controle) ---
-        test_btn = Gtk.Button(label=_("Abrir"))
-        test_btn.add_css_class("btn-std")
-        test_btn.set_valign(Gtk.Align.CENTER)
-        test_btn.connect("clicked", self._on_test_buttons)
-        test_row = Adw.ActionRow(title=_("Testar botões"))
-        test_row.add_suffix(test_btn)
-        test_row.set_activatable(False)
+        test_row = self._row(_("Testar botões"), "input-gaming-symbolic")
+        test_row.add_suffix(self._action_button(
+            _("Abrir"), "window-new-symbolic", self._on_test_buttons))
         self.add_row(test_row)
 
         # --- Bluetooth: desconectar ("esquecer") via MAC do phys ---
         if pad_path and bluetooth.is_bluetooth(pad_path):
-            disc_btn = Gtk.Button(label=_("Desconectar"))
-            disc_btn.add_css_class("btn-std")
-            disc_btn.set_valign(Gtk.Align.CENTER)
-            disc_btn.connect("clicked", self._on_disconnect)
-            disc_row = Adw.ActionRow(title=_("Bluetooth"))
-            disc_row.add_suffix(disc_btn)
-            disc_row.set_activatable(False)
+            disc_row = self._row(_("Bluetooth"), "bluetooth-active-symbolic")
+            disc_row.add_suffix(self._action_button(
+                _("Desconectar"), "window-close-symbolic",
+                self._on_disconnect))
             self.add_row(disc_row)
+
+    def _row(self, title: str, icon: str, subtitle: str = "") -> Adw.ActionRow:
+        row = Adw.ActionRow(title=title, subtitle=subtitle)
+        row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+        row.set_activatable(False)
+        return row
+
+    def _action_button(self, label: str, icon: str, callback,
+                       style: str = "") -> Gtk.Button:
+        button = Gtk.Button()
+        button.set_child(Adw.ButtonContent(icon_name=icon, label=label))
+        button.add_css_class("btn-std")
+        if style:
+            button.add_css_class(style)
+        button.set_valign(Gtk.Align.CENTER)
+        button.connect("clicked", callback)
+        self._buttons.add_widget(button)
+        return button
+
+    def _icon_button(self, icon: str, label: str, callback) -> Gtk.Button:
+        button = Gtk.Button.new_from_icon_name(icon)
+        button.add_css_class("btn-icon")
+        button.set_tooltip_text(label)
+        a11y_label(button, label)
+        button.set_valign(Gtk.Align.CENTER)
+        button.connect("clicked", callback)
+        return button
 
     def set_battery_info(self, b: dict):
         self.battery_native = (b.get("native_path") or b.get("serial") or "")
         pct = battery_pct(b)
+        self.bat_label.set_visible(pct >= 0 and battery_is_reliable(b))
         if pct < 0:
             self.bat_label.set_markup('<b>—</b>')
             self.bat_chip.set_text("—")
@@ -311,7 +319,6 @@ class ControllerCard(Adw.ExpanderRow):
                 _("Nível {lvl}").format(lvl=level_txt) if level_txt else level)
         icon = b.get("icon") or "battery-good-symbolic"
         self.bat_icon.set_from_icon_name(icon)
-        self.bat_icon.set_pixel_size(28)
         detail = bat_time_text(b)
         lvl = b.get("level") or ""
         state = b.get("state", "")
@@ -322,7 +329,7 @@ class ControllerCard(Adw.ExpanderRow):
         if not reliable:
             parts.append(_("estimativa pelo nível"))
         sub = " • ".join(s for s in parts if s)
-        self.bat_row.set_subtitle(sub or _("via UPower"))
+        self.bat_row.set_subtitle(sub or _("sem dados ainda"))
 
     def set_battery(self, pct: int, state: str):
         self.set_battery_info({"percentage": pct, "state": state,
@@ -412,8 +419,8 @@ class ControllerCard(Adw.ExpanderRow):
         text = "\n".join([
             _("Controle: {n}").format(n=self.get_title()),
             _("Conexão: {c}").format(c=self.connection),
-            _("Serial: {s}").format(s=self.serial or "—"),
-            _("evdev: {p}").format(p=self.pad_path or "—"),
+            _("Número de série: {s}").format(s=self.serial or "—"),
+            _("Caminho: {p}").format(p=self.pad_path or "—"),
             _("LED: {l}").format(l=self.led_id or "—"),
         ])
         self._win.copy_text(text)
@@ -523,10 +530,10 @@ class MainWindow(Adw.ApplicationWindow):
         # Seletor de dongle (só aparece com 2+ adaptadores)
         self.dongle_list = Gtk.StringList()
         self.dongle_drop = Gtk.DropDown(model=self.dongle_list)
-        self.dongle_drop.set_tooltip_text(_("Qual dongle usar para pairing/LED"))
+        self.dongle_drop.set_tooltip_text(_("Qual adaptador usar para parear"))
         self.dongle_drop.set_valign(Gtk.Align.CENTER)
         self.dongle_drop.connect("notify::selected", self._on_dongle_selected)
-        self.dongle_row = Adw.ActionRow(title=_("Dongle"))
+        self.dongle_row = Adw.ActionRow(title=_("Adaptador"))
         self.dongle_row.add_suffix(self.dongle_drop)
         self.dongle_row.set_activatable(False)
         self.dongle_row.set_visible(False)
@@ -646,7 +653,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.fw_install_btn = Gtk.Button(label=_("Instalar"))
         self.fw_install_btn.add_css_class("btn-std")
         self.fw_install_btn.set_valign(Gtk.Align.CENTER)
-        self.fw_install_btn.set_tooltip_text(_("Roda o script oficial com pkexec"))
+        self.fw_install_btn.set_tooltip_text(_("Roda o script oficial (pede senha de administrador)"))
         self.fw_install_btn.connect("clicked", self._on_fw_install)
         fw_copy = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
         fw_copy.set_tooltip_text(_("Copiar comando de firmware (xone/xow)"))
@@ -710,7 +717,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.perm_btn.add_css_class("btn-std")
         self.perm_btn.set_valign(Gtk.Align.CENTER)
         self.perm_btn.set_tooltip_text(
-            _("Instala a regra udev e ajusta o grupo xboxwireless"))
+            _("Permite usar o adaptador sem pedir senha a cada vez"))
         self.perm_btn.connect("clicked", self._on_perm_fix)
         perm_box.append(self.perm_spin)
         perm_box.append(self.perm_btn)
@@ -798,7 +805,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.pair_auto.connect("notify::selected", self._on_pair_auto)
         self.pair_auto_row = Adw.ActionRow(
             title=_("Desligar pareamento"),
-            subtitle=_("evita deixar o dongle pareável para sempre"))
+            subtitle=_("evita deixar o adaptador visível para sempre"))
         self.pair_auto_row.add_suffix(self.pair_auto)
         self.pair_auto_row.set_activatable(False)
         g_auto.add(self.pair_auto_row)
@@ -1241,7 +1248,7 @@ class MainWindow(Adw.ApplicationWindow):
     def rename_controller(self, serial: str, current: str):
         dlg = Adw.AlertDialog(
             heading=_("Renomear controle"),
-            body=_("O nome fica salvo pelo serial {s}.").format(s=serial))
+            body=_("O nome fica salvo para este controle (série {s}).").format(s=serial))
         entry = Gtk.Entry()
         entry.set_text(current if current != _("Controle") else "")
         entry.set_placeholder_text(_("Ex.: Controle da sala"))
@@ -1576,9 +1583,8 @@ class MainWindow(Adw.ApplicationWindow):
         if self._fw_busy or getattr(self, "_fw_dialog", None) is not None:
             return
         dlg = Adw.AlertDialog(
-            heading=_("Instalar firmware do dongle?"),
-            body=_("Roda o script oficial com pkexec. O firmware é sujeito aos "
-                   "Termos de Uso da Microsoft, precisa de internet e pode levar minutos."))
+            heading=_("Instalar firmware do adaptador?"),
+            body=_("O script oficial pede a senha de administrador. O firmware é sujeito aos Termos de Uso da Microsoft, precisa de internet e pode levar minutos."))
         dlg.add_response("cancel", _("Cancelar"))
         dlg.add_response("ok", _("Instalar"))
         dlg.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
@@ -1875,7 +1881,7 @@ class MainWindow(Adw.ApplicationWindow):
                     else _("Driver xow (legado)"))
                 if self._xow_countdown_id is not None:
                     self.driver_row.set_subtitle(
-                        _("xow em pairing ({n}s restantes)").format(n=self._xow_left))
+                        _("pareando ({n}s restantes)").format(n=self._xow_left))
                 else:
                     self.driver_row.set_subtitle(
                         _("serviço ativo: {s}").format(s=snap["xow_active"]))
@@ -1899,7 +1905,7 @@ class MainWindow(Adw.ApplicationWindow):
                 no_driver = state == "dongle-no-driver"
                 self.driver_row.set_title(
                     _("Adaptador detectado, driver xone inativo") if no_driver
-                    else _("Nenhum dongle detectado"))
+                    else _("Nenhum adaptador detectado"))
                 self.driver_row.set_subtitle(
                     info.detail if no_driver
                     else _("plugue o adaptador 045e:02e6/02d1"))
@@ -2140,7 +2146,8 @@ class MainWindow(Adw.ApplicationWindow):
                     used_pad_paths.add(pad["path"])
                 n = short_led(c["id"])
                 items.append({"title": _("Controle {n}").format(n=n),
-                              "sub": _("Adaptador sem fio • LED: {m}").format(
+                              "sub": _("{model} • LED: {m}").format(
+                                  model=model_name(pad),
                                   m=led_mode_label(str(c.get("mode")))),
                               "led": c["id"],
                               "led_info": c,
@@ -2151,7 +2158,7 @@ class MainWindow(Adw.ApplicationWindow):
             used_paths = set(used_pad_paths)
             for p in real_pads:
                 if p["path"] not in used_paths:
-                    items.append({"title": p["name"], "sub": _("Outra conexão"),
+                    items.append({"title": p["name"], "sub": model_name(p),
                                   "led": None, "path": p["path"],
                                   "pad_name": p["name"],
                                   "serial": p.get("uniq") or ""})
@@ -2160,7 +2167,7 @@ class MainWindow(Adw.ApplicationWindow):
             for p in real_pads or virtual_pads:
                 tag = _(" (virtual)") if is_virtual_pad(p.get("name")) else ""
                 items.append({"title": f"{p['name']}{tag}",
-                              "sub": _("Outra conexão"),
+                              "sub": model_name(p),
                               "led": None, "path": p["path"],
                               "pad_name": p["name"],
                               "serial": p.get("uniq") or ""})
@@ -2257,7 +2264,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.bat_rows.append(row)
         if not self.bat_rows:
             row = Adw.ActionRow(title=_("Sem dados de bateria"),
-                                subtitle=_("UPower não reportou nenhum controle"))
+                                subtitle=_("o sistema não informou a bateria de nenhum controle"))
             row.set_activatable(False)
             self.g_bat.add(row)
             self.bat_rows.append(row)
@@ -2322,7 +2329,7 @@ class MainWindow(Adw.ApplicationWindow):
     def vibrate_first(self, motor: str = "both"):
         pads = rumble.find_gamepads()
         if not pads:
-            self.toast(_("Nenhum gamepad evdev encontrado"))
+            self.toast(_("Nenhum controle encontrado"))
             return
         real = [p for p in pads if not is_virtual_pad(p.get("name"))]
         self.vibrate_path((real or pads)[0]["path"], motor=motor)
@@ -2345,7 +2352,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_vibrate_all(self, _b):
         pads = rumble.find_gamepads()
         if not pads:
-            self.toast(_("Nenhum gamepad evdev encontrado"))
+            self.toast(_("Nenhum controle encontrado"))
             return
         real = [p for p in pads if not is_virtual_pad(p.get("name"))]
         dur = self._prefs.get_int("rumble-duration")
@@ -2471,8 +2478,7 @@ def _cli(argv: list[str]) -> int | None:
             ok, msg = xone.set_pairing(ns.pair == "on", info.dongle_sysfs)
         elif info.name == "xow" or xow.available():
             if ns.pair == "off":
-                ok, msg = False, _("xow não desliga o pairing manualmente "
-                                   "(o serviço encerra sozinho)")
+                ok, msg = False, _("o xow não permite desligar o pareamento (ele encerra sozinho)")
             else:
                 ok, msg = xow.set_pairing()
         else:
