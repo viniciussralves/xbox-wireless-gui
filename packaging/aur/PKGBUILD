@@ -6,8 +6,8 @@ pkgdesc="GTK4 interface for the Xbox Wireless Adapter (xone/xow)"
 arch=('any')
 url="https://github.com/viniciussralves/xbox-wireless-gui"
 license=('GPL-3.0-or-later')
-depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'python-evdev'
-         'upower' 'polkit' 'systemd')
+depends=('python' 'python-gobject' 'python-cairo' 'gtk4' 'libadwaita'
+         'python-evdev' 'upower' 'polkit' 'systemd' 'libnotify')
 makedepends=('gettext')
 optdepends=(
   'bluez: Bluetooth controller support'
@@ -33,6 +33,11 @@ package() {
   install -Dm644 src/main.py "$pkgdir/usr/share/xbox-wireless-gui/main.py"
   install -d "$pkgdir/usr/share/xbox-wireless-gui/backend"
   install -m644 src/backend/*.py "$pkgdir/usr/share/xbox-wireless-gui/backend/"
+  # src/ui não existe nos tarballs até a 0.3.0
+  if [ -d src/ui ]; then
+    install -d "$pkgdir/usr/share/xbox-wireless-gui/ui"
+    install -m644 src/ui/*.py "$pkgdir/usr/share/xbox-wireless-gui/ui/"
+  fi
   install -Dm644 src/backend/privhelper.py "$pkgdir/usr/share/xbox-wireless-gui/"
   install -Dm755 data/xbox-wireless-gui-helper "$pkgdir/usr/libexec/xbox-wireless-gui-helper"
   printf '#!/bin/sh\nexec python3 /usr/share/xbox-wireless-gui/main.py "$@"\n' \

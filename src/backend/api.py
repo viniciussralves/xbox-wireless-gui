@@ -1,11 +1,12 @@
 """API D-Bus de sessão para controlar/consultar o app.
 
-Interface ``com.github.xbox-wireless-gui.Control1`` no caminho
-``/com/github/xbox-wireless-gui/Control``. Permite Waybar, Stream Deck,
+Interface ``com.github.xboxwirelessgui.Control1`` no caminho
+``/com/github/xboxwirelessgui/Control``. Permite Waybar, Stream Deck,
 scripts e extensões sem depender da janela aberta.
 """
 from __future__ import annotations
 import json
+import threading
 
 import gi
 
@@ -14,6 +15,8 @@ from gi.repository import Gio, GLib  # noqa: E402
 
 INTERFACE = "com.github.xboxwirelessgui.Control1"
 OBJECT_PATH = "/com/github/xboxwirelessgui/Control"
+# podem pedir senha pelo polkit: respondem de outra thread
+SLOW_METHODS = ("SetPairing", "SetLed", "Poweroff")
 
 INTROSPECTION_XML = """<node>
   <interface name="com.github.xboxwirelessgui.Control1">
@@ -39,11 +42,17 @@ class Api:
 
     def handle_method_call(self, _conn, _sender, _path, _iface,
                            method: str, params, invocation=None):
-        result = self._dispatch(method, params)
-        if invocation is not None:
-            invocation.return_value(result)
-            return None
-        return result
+        if invocation is None:
+            return self._dispatch(method, params)
+
+        def reply():
+            invocation.return_value(self._dispatch(method, params))
+
+        if method in SLOW_METHODS:
+            threading.Thread(target=reply, daemon=True).start()
+        else:
+            reply()
+        return None
 
     def _dispatch(self, method: str, params):
         try:

@@ -51,6 +51,8 @@ def _apply_profiles(applied: set[str]):
     except Exception:  # noqa: BLE001
         return
     pads = _pads_by_serial()
+    # o xone volta o LED ao padrão: quem saiu recebe o perfil de novo
+    applied &= set(pads)
     for c in ctrls:
         cid = c.get("id") or ""
         base = cid.split(":")[0]
@@ -69,16 +71,27 @@ def _apply_profiles(applied: set[str]):
             bright = -1
         if mode in xone.VALID_LED_MODES and bright >= 0:
             try:
-                xone.set_led(cid, mode, str(bright))
+                # sem janela não há contexto para pedir senha
+                ok, msg = xone.set_led(cid, mode, str(bright),
+                                       interactive=False)
+            except Exception as e:  # noqa: BLE001
+                ok, msg = False, str(e)
+            if ok:
                 applied.add(serial)
                 log.get_logger("background").info("perfil LED aplicado em %s", cid)
-            except Exception:  # noqa: BLE001
-                pass
+            else:
+                log.get_logger("background").debug("perfil LED: %s", msg)
 
 
 def check_once(state: dict | None = None) -> dict:
     st = state if state is not None else {
         "connected": None, "applied": set(), "low": set(), "last_check": 0.0}
+    p = prefs.get_prefs()
+
+    def alert(title: str, body: str):
+        if p.get_bool("notifications"):
+            notify(title, body)
+
     info = detector.detect()
     pads = rumble.find_gamepads()
     serials = {(p.get("uniq") or p.get("name") or "") for p in pads}
@@ -87,27 +100,21 @@ def check_once(state: dict | None = None) -> dict:
         added = serials - st["connected"]
         removed = st["connected"] - serials
         if added:
-            notify(_("Controle conectado"), ", ".join(sorted(added)))
+            alert(_("Controle conectado"), ", ".join(sorted(added)))
         if removed:
-            notify(_("Controle desconectado"), ", ".join(sorted(removed)))
+            alert(_("Controle desconectado"), ", ".join(sorted(removed)))
     st["connected"] = serials
     if info.name == "xone":
         _apply_profiles(st["applied"])
     try:
         for b in battery.list_batteries():
             key = b.get("serial") or b.get("device") or "?"
-            level = (b.get("level_en") or "").lower()
-            low = level in ("low", "critical")
-            if b.get("is_reliable"):
-                try:
-                    low = int(b.get("percentage", 100)) <= 20
-                except (TypeError, ValueError):
-                    low = False
+            low = battery.is_low(b, p.get_int("low-battery"))
             if low and key not in st["low"]:
                 st["low"].add(key)
-                notify(_("Bateria baixa"),
-                       _("{d}: {l}").format(d=b.get("device", "?"),
-                                            l=b.get("level") or "?"))
+                alert(_("Bateria baixa"),
+                      _("{d}: {l}").format(d=b.get("device", "?"),
+                                           l=b.get("level") or "?"))
             elif not low:
                 st["low"].discard(key)
     except Exception:  # noqa: BLE001

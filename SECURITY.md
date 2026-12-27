@@ -14,6 +14,8 @@ chamado com subcomandos fixos via `pkexec`:
 - `xow start|stop|restart|enable|disable`
 
 O helper valida caminhos, IDs, modos e índices antes de escrever em sysfs.
+O LED se limita a `gip*`, o wakeup ao adaptador Xbox Wireless e
+`permissions` à conta de quem pediu a autorização.
 O fallback de desenvolvimento usa um script constante com valores cotados;
 nunca executa arquivos do checkout do usuário.
 

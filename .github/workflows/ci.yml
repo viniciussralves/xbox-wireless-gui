@@ -12,16 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - name: System deps (Python do sistema, com PyGObject)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libgtk-4-1 gir1.2-gtk-4.0 \
+            dbus-daemon python3-gi-cairo \
             libadwaita-1-0 gir1.2-adw-1 xvfb desktop-file-utils \
             appstream gettext python3-gi python3-cairo python3-evdev \
             python3-coverage python3-pip shellcheck
       - name: Python deps
-        run: python3 -m pip install --user --break-system-packages ruff
+        run: python3 -m pip install --user --break-system-packages ruff==0.17.8
       - name: Lint (erros reais)
         run: |
           python3 -m ruff check src tests --select F,E9
@@ -30,7 +31,7 @@ jobs:
           sh -n data/xbox-wireless-gui-helper
           bash -n packaging/aur/PKGBUILD
       - name: Compile
-        run: python3 -m py_compile src/main.py src/backend/*.py tests/*.py
+        run: python3 -m py_compile src/main.py src/backend/*.py src/ui/*.py tests/*.py
       - name: Unit tests + coverage (>=95% em src/)
         run: |
           xvfb-run -a python3 -m coverage run -m unittest discover -s tests -v
@@ -44,3 +45,56 @@ jobs:
           glib-compile-schemas --strict --dry-run /tmp/xwg-schema
           udevadm verify data/71-xbox-wireless-gui.rules
           python3 -c "import xml.dom.minidom; [xml.dom.minidom.parse(f) for f in ['data/com.github.xbox-wireless-gui.metainfo.xml','data/com.github.xbox-wireless-gui.gschema.xml','data/com.github.xbox-wireless-gui.policy','data/com.github.xbox-wireless-gui.Helper.conf']]; print('XML OK')"
+
+  deb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Dependências de build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential debhelper gettext desktop-file-utils libglib2.0-bin
+      - name: Montar o pacote
+        run: |
+          dpkg-buildpackage -b -us -uc
+          dpkg-deb --contents ../xbox-wireless-gui_*.deb | tee /tmp/deb.txt
+          for f in usr/bin/xbox-wireless-gui usr/libexec/xbox-wireless-gui-helper; do
+            grep -E "^-rwx.* \./$f\$" /tmp/deb.txt
+          done
+          grep -F ui/tester.py /tmp/deb.txt
+
+  rpm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: fedora:latest
+    steps:
+      - name: Ferramentas
+        run: dnf install -y git make rpm-build 'dnf-command(builddep)'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Montar o pacote
+        run: |
+          git config --global --add safe.directory "$PWD"
+          make -C .copr srpm OUTDIR=/tmp/rpms
+          dnf builddep -y fedora/xbox-wireless-gui.spec
+          rpmbuild --rebuild --define "_rpmdir /tmp/rpms" /tmp/rpms/*.src.rpm
+
+  arch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:base-devel
+    steps:
+      - name: Ferramentas
+        run: pacman -Syu --noconfirm git gettext
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Montar o pacote a partir deste checkout
+        run: |
+          git config --global --add safe.directory "$PWD"
+          version=$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)
+          # com o tarball presente, o makepkg não baixa o da tag
+          git archive --format=tar.gz --prefix="xbox-wireless-gui-$version/" \
+            -o "packaging/aur/xbox-wireless-gui-$version.tar.gz" HEAD
+          useradd -m build
+          chown -R build packaging/aur
+          cd packaging/aur
+          su build -c 'makepkg --nodeps --noconfirm'

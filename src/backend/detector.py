@@ -2,6 +2,7 @@
 from __future__ import annotations
 import glob
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -72,6 +73,13 @@ def module_loaded(name: str = "xone_dongle") -> bool:
 
 def module_version(name: str = "xone_dongle") -> str:
     return _read(f"/sys/module/{name}/version")
+
+
+def kernel_modules_present() -> bool:
+    """Falso quando o kernel foi atualizado e falta reiniciar."""
+    release = platform.release()
+    return any(os.path.isdir(os.path.join(root, release))
+               for root in ("/lib/modules", "/usr/lib/modules"))
 
 
 def _systemctl(args: list[str], timeout: int = 5) -> str:

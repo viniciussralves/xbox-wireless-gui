@@ -20,6 +20,8 @@ BuildRequires:  systemd-rpm-macros
 BuildRequires:  systemd-udev
 Requires:       python3-gobject gtk4 libadwaita upower polkit python3-evdev
 Requires:       shadow-utils systemd-udev
+# avisos do modo segundo plano (notify-send)
+Requires:       libnotify
 Recommends:     evtest joystick
 Recommends:     bluez pulseaudio-utils
 Recommends:     pipewire-utils
@@ -42,6 +44,7 @@ done
 %install
 mkdir -p %{buildroot}%{_bindir} %{buildroot}%{_datadir}/applications
 mkdir -p %{buildroot}%{_datadir}/xbox-wireless-gui/backend
+mkdir -p %{buildroot}%{_datadir}/xbox-wireless-gui/ui
 mkdir -p %{buildroot}%{_datadir}/xbox-wireless-gui/screenshots
 mkdir -p %{buildroot}%{_libexecdir}
 mkdir -p %{buildroot}%{_datadir}/polkit-1/actions
@@ -66,6 +69,7 @@ EOF
 chmod 755 %{buildroot}%{_bindir}/xbox-wireless-gui
 install -m644 src/main.py %{buildroot}%{_datadir}/xbox-wireless-gui/main.py
 install -m644 src/backend/*.py %{buildroot}%{_datadir}/xbox-wireless-gui/backend/
+install -m644 src/ui/*.py %{buildroot}%{_datadir}/xbox-wireless-gui/ui/
 install -m644 data/screenshots/*.png %{buildroot}%{_datadir}/xbox-wireless-gui/screenshots/
 install -m755 data/xbox-wireless-gui-helper %{buildroot}%{_libexecdir}/xbox-wireless-gui-helper
 install -m644 src/backend/privhelper.py %{buildroot}%{_datadir}/xbox-wireless-gui/privhelper.py
@@ -85,7 +89,7 @@ install -m644 data/xbox-wireless-gui.1 %{buildroot}%{_mandir}/man1/
 cp -a locale/* %{buildroot}%{_datadir}/locale/
 
 %check
-python3 -m py_compile src/main.py src/backend/*.py tests/*.py
+python3 -m py_compile src/main.py src/backend/*.py src/ui/*.py tests/*.py
 python3 -m unittest discover -s tests
 desktop-file-validate %{buildroot}%{_datadir}/applications/com.github.xbox-wireless-gui.desktop
 appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/com.github.xbox-wireless-gui.metainfo.xml
@@ -116,6 +120,7 @@ systemctl daemon-reload &>/dev/null || :
 %{_datadir}/xbox-wireless-gui/main.py
 %{_datadir}/xbox-wireless-gui/privhelper.py
 %{_datadir}/xbox-wireless-gui/backend/*.py
+%{_datadir}/xbox-wireless-gui/ui/*.py
 %{_datadir}/xbox-wireless-gui/screenshots/*.png
 %{_datadir}/xbox-wireless-gui/71-xbox-wireless-gui.rules
 %{_unitdir}/com.github.xbox-wireless-gui.helper.service

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import re
+import urllib.error
 import urllib.request
 
 REPO = "viniciussralves/xbox-wireless-gui"
@@ -76,5 +77,9 @@ def check(current: str, timeout: int = 8) -> dict:
                     "name": rel.get("name", ""), "body": rel.get("body", "")}
         return {"newer": False, "tag": tag, "url": rel.get("url", ""),
                 "name": rel.get("name", ""), "body": rel.get("body", "")}
+    except urllib.error.HTTPError as e:
+        if e.code == 404:  # nenhum release publicado
+            return {"newer": False, "tag": "", "url": ""}
+        return {"newer": False, "tag": "", "url": "", "error": str(e)}
     except Exception as e:  # noqa: BLE001 (offline etc.: silencioso na UI)
         return {"newer": False, "tag": "", "url": "", "error": str(e)}

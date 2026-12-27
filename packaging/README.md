@@ -28,7 +28,7 @@ em `PKGBUILD`.
 ## Serviços opcionais
 
 ```sh
-# helper root com polkit dedicado (ativado por D-Bus)
+# helper root com polkit dedicado (opcional; não vem habilitado)
 sudo systemctl enable --now com.github.xbox-wireless-gui.helper.service
 
 # notificações/perfis em segundo plano

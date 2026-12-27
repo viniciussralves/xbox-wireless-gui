@@ -9,6 +9,38 @@ inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Regra udev: a permissão de `pairing` e `poweroff` do dongle não era aplicada
   no boot, porque o evento `bind` não estava coberto. Quem já instalou a regra
   precisa instalá-la de novo (botão “Ajustar”).
+- Helper D-Bus: prazos em milissegundos e consulta ao polkit num formato
+  aceito; antes, toda chamada era negada.
+- A barra de notificação não some mais logo após o pareamento, e um aviso
+  fechado não volta sozinho.
+- Modo segundo plano respeita as opções de notificação e de bateria baixa.
+- Renomear atualiza o cartão; o perfil de LED volta após a reconexão; um
+  controle não herda a bateria de outro dispositivo.
+- Volume e mute mostram o estado real; erros do `pactl` e sucessos do
+  `bluetoothctl` são reconhecidos.
+- Atualização periódica e API D-Bus não travam mais a janela.
+- `--verbose` e `--poweroff` com valor inválido não quebram o programa.
+- Repositório sem release não aparece mais como falha na verificação.
+- Controle conectado sem driver de gamepad agora é explicado na tela.
+- `.mo` em inglês atualizado.
+
+### Interface
+- Abas no cabeçalho (embaixo em janelas estreitas); a janela funciona a partir
+  de 360 px e não tem mais rolagem dentro de rolagem.
+- O resumo ficou compacto e só na aba Início, sem repetir ações.
+- O estado vazio dos controles voltou a aparecer.
+- Bateria estimada é mostrada como nível, nunca como porcentagem.
+- Saída e microfone identificados, com volume e mudo rotulados.
+- Ajustes divididos em grupos; textos sem caminhos do sistema.
+- Testador mostra a leitura sem rolar e identifica o botão Xbox.
+
+### Alterado
+- Diagnóstico oculta MAC, número de série e a pasta pessoal.
+- Helper privilegiado mais restrito (LED, wakeup e permissões).
+- Testador e histórico movidos para `src/ui/`; código sem uso removido.
+- Dependências que faltavam nos pacotes (`libnotify`, cairo); no Debian os
+  serviços opcionais deixam de ser habilitados na instalação.
+- CI monta os pacotes deb, RPM e Arch; versões de Actions e `ruff` fixadas.
 
 ## [0.3.0] — 2026-11-07
 

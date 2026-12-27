@@ -5,6 +5,7 @@ ajusta o roteamento via pactl (PipeWire/PulseAudio). Sem pactl, mostra
 os cards do ALSA e não quebra.
 """
 from __future__ import annotations
+import os
 import re
 import shutil
 import subprocess
@@ -13,11 +14,17 @@ KEYS = ("xbox", "xone", "gip", "wireless headset", "controller")
 
 
 def _run(args: list[str], timeout: int = 8) -> str:
+    """Saída do comando; em caso de erro, começa com ``Failure``."""
+    env = dict(os.environ, LC_ALL="C")  # a saída do pactl é traduzida
     try:
-        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
-        return (r.stdout or "").strip()
-    except (OSError, subprocess.TimeoutExpired):
-        return ""
+        r = subprocess.run(args, capture_output=True, text=True,
+                           timeout=timeout, env=env)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"Failure: {e}"
+    if r.returncode != 0:
+        msg = (r.stderr or r.stdout or "").strip()
+        return msg if msg.startswith("Failure") else f"Failure: {msg}"
+    return (r.stdout or "").strip()
 
 
 def looks_like_xbox(name: str) -> bool:
@@ -58,6 +65,17 @@ def _pactl_list(kind: str) -> list[dict]:
     return out
 
 
+def _with_levels(kind: str, items: list[dict]) -> list[dict]:
+    """Acrescenta o volume (%) e o mute atuais; ``None`` se não souber."""
+    for item in items:
+        vol = re.search(r"(\d+)%", _run(["pactl", f"get-{kind}-volume",
+                                        item["name"]]))
+        mute = _run(["pactl", f"get-{kind}-mute", item["name"]])
+        item["volume"] = int(vol.group(1)) if vol else None
+        item["muted"] = mute.endswith("yes") if mute.startswith("Mute") else None
+    return items
+
+
 def status() -> dict:
     sinks = _pactl_list("sinks")
     sources = _pactl_list("sources")
@@ -65,8 +83,10 @@ def status() -> dict:
     return {
         "available": bool(shutil.which("pactl")),
         "cards": cards,
-        "sinks": [s for s in sinks if looks_like_xbox(s["name"])],
-        "sources": [s for s in sources if looks_like_xbox(s["name"])],
+        "sinks": _with_levels(
+            "sink", [s for s in sinks if looks_like_xbox(s["name"])]),
+        "sources": _with_levels(
+            "source", [s for s in sources if looks_like_xbox(s["name"])]),
         "all_sinks": sinks,
         "all_sources": sources,
     }
@@ -108,16 +128,3 @@ def set_mute(kind: str, name: str, muted: bool) -> tuple[bool, str]:
         return False, "pactl não encontrado"
     out = _run(["pactl", f"set-{kind}-mute", name, "1" if muted else "0"])
     return (not out.lower().startswith("failure")), out or "ok"
-
-
-def has_xone_audio() -> bool:
-    return bool(list_cards()) or bool(status()["sinks"]) or bool(status()["sources"])
-
-
-def alsa_card_for(device_name: str) -> str | None:
-    """Mapeia um nome de dispositivo para o card ALSA correspondente."""
-    low = (device_name or "").lower()
-    for card in list_cards():
-        if card["short"].lower() in low or card["name"].lower() in low:
-            return card["id"]
-    return None

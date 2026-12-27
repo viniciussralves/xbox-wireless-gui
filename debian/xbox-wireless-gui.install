@@ -1,5 +1,6 @@
 src/main.py usr/share/xbox-wireless-gui
 src/backend/*.py usr/share/xbox-wireless-gui/backend
+src/ui/*.py usr/share/xbox-wireless-gui/ui
 src/backend/privhelper.py usr/share/xbox-wireless-gui
 data/screenshots/*.png usr/share/xbox-wireless-gui/screenshots
 data/71-xbox-wireless-gui.rules usr/share/xbox-wireless-gui

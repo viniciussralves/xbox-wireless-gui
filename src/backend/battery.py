@@ -84,7 +84,8 @@ def level_pct(level_en: str) -> int:
 def is_reliable(b: dict) -> bool:
     """Só mostra % exato quando o UPower diz que é uma fonte de energia."""
     try:
-        return bool(b.get("power_supply")) and int(b.get("percentage", -1)) >= 0
+        return bool(b.get("is_reliable") or b.get("power_supply")) \
+            and int(b.get("percentage", -1)) >= 0
     except (TypeError, ValueError):
         return False
 
@@ -98,19 +99,14 @@ def display_pct(b: dict) -> int:
     if is_reliable(b):
         return pct
     est = level_pct(b.get("level_en") or "")
-    return est
+    return est if est >= 0 else pct
 
 
-def is_low(b: dict) -> bool:
-    level = (b.get("level_en") or "").strip().lower()
-    if level in ("low", "critical"):
-        return True
+def is_low(b: dict, threshold: int = 20) -> bool:
+    """Com percentual confiável vale o limite; senão, o nível do UPower."""
     if is_reliable(b):
-        try:
-            return int(b.get("percentage", 100)) <= 20
-        except (TypeError, ValueError):
-            return False
-    return False
+        return int(b.get("percentage", 100)) <= threshold
+    return (b.get("level_en") or "").strip().lower() in ("low", "critical")
 
 
 def icon_for(pct: int, state_en: str, level_en: str) -> str:

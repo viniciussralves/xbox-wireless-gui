@@ -9,6 +9,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
+from backend import inputs  # noqa: E402
+
 try:
     import main
     HAVE_MAIN = True
@@ -205,7 +207,7 @@ class TestTesterWindow(unittest.TestCase):
         FakeDev._ws = self.pipes
         self.FakeDev = FakeDev
         self.dev_list_p = mock.patch.object(
-            main.inputs, "list_devices",
+            inputs, "list_devices",
             return_value=[{"path": "/dev/t0", "name": "Fake Pad",
                            "has_rumble": False, "limits": {}}])
         self.dev_list_p.start()
@@ -235,7 +237,7 @@ class TestTesterWindow(unittest.TestCase):
         w._stop()
 
     def test_empty_devices(self):
-        with mock.patch.object(main.inputs, "list_devices",
+        with mock.patch.object(inputs, "list_devices",
                                return_value=[]):
             w = self._win()
             self.assertIn("evdev", w.status_label.get_text())

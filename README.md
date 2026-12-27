@@ -16,7 +16,7 @@ Empacotamento alvo: **Fedora (RPM/COPR)**.
 ## Estado atual (testado em Fedora 44 KDE)
 - `xone_dongle` + dongle `045e:02e6` detectados, `pairing=0`, controle conectado.
 - GTK4 + Libadwaita + UPowerGlib OK. `python3-evdev`, `evtest` instalados via dnf.
-- Suite com 248 testes, cobertura de linha ≥95% em `src/`.
+- Suite com 273 testes, cobertura de linha ≥95% em `src/`.
 
 ## Uso (dev)
 ```sh
@@ -57,7 +57,7 @@ python3 src/main.py --verbose --status
 - **Bluetooth**: lista controles Xbox pareados no BlueZ e conecta/confia.
 - **Diagnóstico copiável**: kernel, distro, módulo xone/versão, Secure Boot, dongle, clientes ativos, firmware, udev/grupo, evdev, UPower e áudio.
 - **Notificações** de conexão/desconexão e bateria baixa.
-- **Dashboard em abas**: Início, Controles, Áudio e Configurações, com nomes simples e foco em cada tarefa.
+- **Dashboard em abas**: Início, Controles, Áudio e Ajustes, com nomes simples e foco em cada tarefa.
 - **Barra de notificação detalhada** com título, descrição, ação e fechamento para conexão, pareamento, firmware, permissões e bateria.
 - **CLI** para Waybar/scripts e **wakeup** do PC pelo controle.
 - **Atualização orientada a eventos**: Gio.FileMonitor em `/dev/input`/LEDs + sinais do UPower, com polling como fallback.
@@ -70,7 +70,7 @@ python3 src/main.py --verbose --status
 - Firmware: detecta o binário esperado por driver (`xone_dongle_*.bin`/`xow_dongle.bin`) e instala via script oficial (com disclaimer da MS).
 - Permissões: regra udev + grupo dedicado `xboxwireless` + `uaccess` para evdev; o app **não** adiciona mais o usuário ao grupo `input`.
 - i18n pt-BR + en, verificação de atualizações no GitHub, testes (`python3 -m unittest discover -s tests`; CI exige ≥95%).
-- Xow: status instalado/ativo, iniciar/parar/reiniciar e logs.
+- Xow: status instalado/ativo, iniciar/parar e logs.
 
 ## Instalar deps (Fedora)
 ```sh
@@ -88,7 +88,7 @@ Depois de instalar o driver, plugue o adaptador e abra o app. O firmware é prop
 ## Solução de problemas
 - **“Dongle USB sem driver xone”**: o adaptador aparece no USB, mas o módulo não está vinculado. Verifique `lsusb`, `modinfo xone_dongle`, Secure Boot e o build do akmods/DKMS.
 - **Firmware ausente**: use o botão “Instalar” ou rode `sudo xone-get-firmware.sh` / `sudo xow-get-firmware.sh`.
-- **Permissões**: use “Corrigir” e faça login novamente; o diagnóstico mostra exatamente o que falta.
+- **Permissões**: use “Ajustar” e faça login novamente; o diagnóstico mostra exatamente o que falta.
 - **xow parado**: o app mostra o estado e permite iniciar o serviço.
 - **Áudio/headset não aparece**: o xone expõe ALSA/PipeWire quando o headset é reconhecido; confira `pactl list short sinks`.
 - **Botão Share**: depende do driver expor o código evdev; o testador mostra botões desconhecidos no log.
@@ -144,16 +144,16 @@ sudo dnf install xbox-wireless-gui
 - `fedora/xbox-wireless-gui.spec` + AppData + ícone + man + GSettings + regra udev + sysusers + locales.
 - **Debian/Ubuntu**: `debian/` com `dpkg-buildpackage -b -us -uc`.
 - **Arch/AUR**: `packaging/aur/PKGBUILD` (ajuste o `sha256sums` ao publicar a tag).
-- O helper D-Bus dedicado é ativado por D-Bus; se ele não estiver disponível,
-  o app cai no fluxo antigo via `pkexec`. Para habilitar no systemd:
+- O helper D-Bus dedicado é opcional e não vem habilitado; sem ele, o app usa
+  o fluxo `pkexec`. Para habilitar:
   `sudo systemctl enable --now com.github.xbox-wireless-gui.helper.service`.
 
 ## Design
-- Margens de 18 px e largura máxima de conteúdo de 860 px.
-- Headers com `WindowTitle` + subtítulo em todas as janelas.
-- Botões de texto usam `btn-std`; botões de ícone usam `btn-icon` e rótulo acessível.
-- Painéis, chips, notificações e estados vazios usam as mesmas bordas, raios e cores do tema.
-- Abas Início/Controles/Áudio/Configurações mantêm o mesmo ritmo visual.
+- Abas Início/Controles/Áudio/Ajustes no cabeçalho; abaixo de 680 px elas descem para o rodapé.
+- A janela funciona a partir de 360 px de largura; cada aba rola sozinha.
+- O resumo (estado, controles, bateria, firmware) fica só na aba Início.
+- Porcentagem de bateria só quando medida; caso contrário, o nível.
+- Painéis, chips, notificações e estados vazios usam as cores do tema.
 
 ## Desenvolvimento
 ```sh

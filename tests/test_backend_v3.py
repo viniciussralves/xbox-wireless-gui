@@ -2,6 +2,7 @@
 import logging
 import os
 import subprocess
+import threading
 import sys
 import tempfile
 import unittest
@@ -324,10 +325,8 @@ class TestPrivHelper(unittest.TestCase):
 
     def test_authorized(self):
         conn = mock.Mock()
-        conn.call_sync.side_effect = [
-            mock.Mock(unpack=mock.Mock(return_value=(123,))),
-            mock.Mock(unpack=mock.Mock(return_value=(True, False, {}))),
-        ]
+        conn.call_sync.return_value = mock.Mock(
+            unpack=mock.Mock(return_value=((True, False, {}),)))
         self.assertTrue(privhelper._authorized(conn, ":1.1"))
         conn.call_sync.side_effect = RuntimeError("x")
         self.assertFalse(privhelper._authorized(conn, ":1.1"))
@@ -335,6 +334,7 @@ class TestPrivHelper(unittest.TestCase):
     def test_handle(self):
         conn = mock.Mock()
         with mock.patch.object(privhelper, "_authorized", return_value=True), \
+             mock.patch.object(privhelper, "_is_own_user", return_value=True), \
              mock.patch.object(privhelper, "_helper", return_value=(True, "ok")):
             self.assertTrue(privhelper.handle(
                 conn, ":1", "", "", "Ping", None).unpack()[0])
@@ -344,7 +344,7 @@ class TestPrivHelper(unittest.TestCase):
                 (True, "ok"))
             self.assertEqual(privhelper.handle(
                 conn, ":1", "", "", "Led",
-                api.GLib.Variant("(sss)", ("g", "1", "2"))).unpack(),
+                api.GLib.Variant("(sss)", ("gip0.0", "1", "2"))).unpack(),
                 (True, "ok"))
             self.assertEqual(privhelper.handle(
                 conn, ":1", "", "", "Poweroff",
@@ -381,8 +381,11 @@ class TestPrivHelper(unittest.TestCase):
             self.assertFalse(privhelper.handle(
                 conn, ":1", "", "", "Nope", None).unpack()[0])
             inv = mock.Mock()
+            replied = threading.Event()
+            inv.return_value.side_effect = lambda *_a: replied.set()
             self.assertIsNone(privhelper.handle(
                 conn, ":1", "", "", "Ping", None, inv))
+            self.assertTrue(replied.wait(5))
             inv.return_value.assert_called_once()
         with mock.patch.object(privhelper, "_authorized", return_value=False):
             self.assertTrue(privhelper.handle(

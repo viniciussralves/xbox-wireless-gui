@@ -162,7 +162,10 @@ class MainWindowCase(unittest.TestCase):
         self._std_xone(name="nenhum")
         w = self._win()
         w.on_refresh()
-        self.assertTrue(w.banner.get_revealed())
+        # sem adaptador, só o resumo fala: sem barra nem linhas repetidas
+        self.assertIn("ausente", w.hero_title.get_text())
+        self.assertFalse(w.banner.get_revealed())
+        self.assertFalse(w.g_conn.get_visible())
 
     def test_refresh_empty(self):
         self._std_xone(n=0)
