@@ -1,3 +1,9 @@
+xbox-wireless-gui (0.4.1) unstable; urgency=medium
+
+  * Fix the vibration test, which sent zero strength to the controller.
+
+ -- theone <viniciussralves92@gmail.com>  Sun, 27 Dec 2026 14:30:00 -0300
+
 xbox-wireless-gui (0.4.0) unstable; urgency=medium
 
   * Redesigned interface; controller drawing matching the connected model.
