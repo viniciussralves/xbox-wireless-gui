@@ -44,7 +44,7 @@ def _call(native_path: str, kind: str, timespan: int,
     reply = conn.call_sync(
         UPOWER, path, DEVICE_IFACE, "GetHistory", params,
         GLib.VariantType.new("(a(udu))"),
-        Gio.DBusCallFlags.NONE, 10, None)
+        Gio.DBusCallFlags.NONE, 5000, None)  # milissegundos
     return list(reply.unpack()[0])
 
 

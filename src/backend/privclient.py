@@ -9,6 +9,8 @@ import os
 
 import gi
 
+from backend.i18n import _
+
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
@@ -16,6 +18,9 @@ BUS_NAME = "com.github.xbox-wireless-gui.Helper"
 OBJECT_PATH = "/com/github/xboxwirelessgui/Helper"
 INTERFACE = "com.github.xboxwirelessgui.Helper1"
 UNIT = "/usr/lib/systemd/system/com.github.xbox-wireless-gui.helper.service"
+# O Gio usa milissegundos. A chamada inclui o tempo de a pessoa digitar a
+# senha no diálogo do polkit e a execução do helper.
+TIMEOUT_MS = 300_000
 
 
 def installed() -> bool:
@@ -23,7 +28,7 @@ def installed() -> bool:
 
 
 def _call(method: str, params: GLib.Variant,
-          timeout: int = 60) -> tuple[bool, str] | None:
+          timeout_ms: int = TIMEOUT_MS) -> tuple[bool, str] | None:
     if not installed():
         return None
     try:
@@ -31,11 +36,15 @@ def _call(method: str, params: GLib.Variant,
         reply = conn.call_sync(
             BUS_NAME, OBJECT_PATH, INTERFACE, method, params,
             GLib.VariantType.new("(bs)"), Gio.DBusCallFlags.NONE,
-            timeout, None)
+            timeout_ms, None)
         ok, msg = reply.unpack()
         return bool(ok), str(msg)
     except GLib.Error as e:
         msg = str(e.message or e)
+        if e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.TIMED_OUT):
+            # o helper pode ainda estar trabalhando: cair no pkexec pediria
+            # a senha de novo e repetiria a operação
+            return False, _("tempo esgotado esperando o helper")
         low = msg.lower()
         if "accessdenied" in low or "access denied" in low \
                 or "not authorized" in low or "não autorizado" in low:

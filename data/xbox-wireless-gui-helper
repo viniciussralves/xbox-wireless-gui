@@ -32,7 +32,9 @@ case "${1:-}" in
         mode=$3
         brightness=$4
         case "$id" in
-            ''|*..*|*[!A-Za-z0-9._:+-]*) die "id de LED inválido" ;;
+            *..*|*[!A-Za-z0-9._:+-]*) die "id de LED inválido" ;;
+            gip[0-9]*) ;;
+            *) die "id de LED inválido" ;;
         esac
         case "$mode" in
             0|1|2|3|4|8|9) ;;
@@ -82,6 +84,13 @@ case "${1:-}" in
             *) die "estado de wakeup inválido" ;;
         esac
         [ -f "$path" ] || die "wakeup não existe"
+        # só o adaptador Xbox Wireless, não qualquer dispositivo USB
+        dev=${path%/power/wakeup}
+        [ "$(cat "$dev/idVendor" 2>/dev/null)" = 045e ] || die "não é o adaptador Xbox"
+        case "$(cat "$dev/idProduct" 2>/dev/null)" in
+            02e6|02d1|02f9|02fe|091e) ;;
+            *) die "não é o adaptador Xbox" ;;
+        esac
         printf '%s\n' "$value" > "$path"
         ;;
     xow)
@@ -98,7 +107,11 @@ case "${1:-}" in
         case "$user" in
             -*|''|*[!A-Za-z0-9_.-]*) die "usuário inválido" ;;
         esac
-        id -- "$user" >/dev/null 2>&1 || die "usuário não existe"
+        uid=$(id -u -- "$user" 2>/dev/null) || die "usuário não existe"
+        # via pkexec, cada um só ajusta a própria conta
+        if [ "${PKEXEC_UID:-0}" != 0 ] && [ "$uid" != "$PKEXEC_UID" ]; then
+            die "usuário diferente de quem pediu"
+        fi
         getent group xboxwireless >/dev/null 2>&1 || groupadd -r xboxwireless
         rule=/usr/share/xbox-wireless-gui/71-xbox-wireless-gui.rules
         if [ -f "$rule" ]; then

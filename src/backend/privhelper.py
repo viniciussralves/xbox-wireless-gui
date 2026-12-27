@@ -7,9 +7,11 @@ delegada ao helper shell já auditado, com argumentos fixos/validados.
 """
 from __future__ import annotations
 import os
+import pwd
 import re
 import subprocess
 import sys
+import threading
 
 import gi
 
@@ -21,9 +23,12 @@ OBJECT_PATH = "/com/github/xboxwirelessgui/Helper"
 INTERFACE = "com.github.xboxwirelessgui.Helper1"
 ACTION_ID = "com.github.xbox-wireless-gui.helper"
 HELPER = "/usr/libexec/xbox-wireless-gui-helper"
-_LED_RE = re.compile(r"^[A-Za-z0-9._:+\-]+$")
+_LED_RE = re.compile(r"^gip[0-9][A-Za-z0-9._:+\-]*$")
 _USER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
 _MODES = {"0", "1", "2", "3", "4", "8", "9"}
+# prazos em milissegundos (unidade do Gio)
+BUS_TIMEOUT_MS = 5_000
+AUTH_TIMEOUT_MS = 240_000  # inclui o tempo de digitar a senha
 
 INTROSPECTION_XML = """<node>
   <interface name="com.github.xboxwirelessgui.Helper1">
@@ -50,22 +55,33 @@ def _helper(*args: str) -> tuple[bool, str]:
 
 def _authorized(conn: Gio.DBusConnection, sender: str) -> bool:
     try:
-        pid_reply = conn.call_sync(
-            "org.freedesktop.DBus", "/org/freedesktop/DBus",
-            "org.freedesktop.DBus", "GetConnectionUnixProcessID",
-            GLib.Variant("(s)", (sender,)), GLib.VariantType.new("(u)"),
-            Gio.DBusCallFlags.NONE, 5, None)
-        pid = int(pid_reply.unpack()[0])
+        # o sujeito é o nome no barramento: o polkit descobre o processo por
+        # conta própria, sem a corrida de reuso de PID do "unix-process"
         params = GLib.Variant(
-            "(sa{sv}sa{ss}us)",
-            ("unix-process", {"pid": GLib.Variant("u", pid)},
+            "((sa{sv})sa{ss}us)",
+            (("system-bus-name", {"name": GLib.Variant("s", sender)}),
              ACTION_ID, {}, 1, ""))
         reply = conn.call_sync(
             "org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority",
             "org.freedesktop.PolicyKit1.Authority", "CheckAuthorization",
-            params, GLib.VariantType.new("(bba{ss})"),
-            Gio.DBusCallFlags.NONE, 10, None)
-        return bool(reply.unpack()[0])
+            params, GLib.VariantType.new("((bba{ss}))"),
+            Gio.DBusCallFlags.NONE, AUTH_TIMEOUT_MS, None)
+        return bool(reply.unpack()[0][0])
+    except Exception as e:  # noqa: BLE001
+        print(f"falha ao consultar o polkit: {e}", file=sys.stderr)
+        return False
+
+
+def _is_own_user(conn, sender: str, user: str) -> bool:
+    """FixPermissions só vale para a conta de quem chamou (ou para o root)."""
+    try:
+        reply = conn.call_sync(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus",
+            "org.freedesktop.DBus", "GetConnectionUnixUser",
+            GLib.Variant("(s)", (sender,)), GLib.VariantType.new("(u)"),
+            Gio.DBusCallFlags.NONE, BUS_TIMEOUT_MS, None)
+        uid = int(reply.unpack()[0])
+        return uid == 0 or pwd.getpwnam(user).pw_uid == uid
     except Exception:  # noqa: BLE001
         return False
 
@@ -76,11 +92,16 @@ def _bad_path(path: str, suffix: str) -> bool:
 
 def handle(conn, sender, _path, _iface, method: str, params,
            invocation=None):
-    result = _dispatch(conn, sender, method, params)
-    if invocation is not None:
-        invocation.return_value(result)
-        return None
-    return result
+    if invocation is None:
+        return _dispatch(conn, sender, method, params)
+
+    # fora do loop principal: a autorização espera a senha e não pode
+    # bloquear as outras chamadas
+    def work():
+        invocation.return_value(_dispatch(conn, sender, method, params))
+
+    threading.Thread(target=work, daemon=True).start()
+    return None
 
 
 def _dispatch(conn, sender, method: str, params):
@@ -113,7 +134,8 @@ def _dispatch(conn, sender, method: str, params):
             return GLib.Variant("(bs)", _helper("wakeup", path, state))
         if method == "FixPermissions":
             user = params.unpack()[0]
-            if not _USER_RE.match(user or ""):
+            if not _USER_RE.match(user or "") \
+                    or not _is_own_user(conn, sender, user):
                 return GLib.Variant("(bs)", (False, "usuário inválido"))
             return GLib.Variant("(bs)", _helper("permissions", user))
         if method == "Xow":
