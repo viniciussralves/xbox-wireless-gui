@@ -3,7 +3,7 @@
 Todas as mudanças relevantes deste projeto seguem um formato simples,
 inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
-## [Não lançado]
+## [0.4.2] — 2026-12-27
 
 ### Alterado
 - Interface redesenhada com visual gamer: tema escuro próprio com verde Xbox,
