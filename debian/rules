@@ -1,4 +1,7 @@
 #!/usr/bin/make -f
+# DESTDIR não vem definido nos alvos override_*: sem isto a instalação
+# escreveria no /usr da máquina de build
+PKGDIR := $(CURDIR)/debian/xbox-wireless-gui
 %:
 	dh $@
 
@@ -14,8 +17,8 @@ override_dh_auto_clean:
 	dh_auto_clean
 
 override_dh_auto_install:
-	install -d $(DESTDIR)/usr/bin $(DESTDIR)/usr/share/xbox-wireless-gui
-	install -m755 debian/wrapper $(DESTDIR)/usr/bin/xbox-wireless-gui
+	install -d $(PKGDIR)/usr/bin $(PKGDIR)/usr/share/xbox-wireless-gui
+	install -m755 debian/wrapper $(PKGDIR)/usr/bin/xbox-wireless-gui
 
 # helper root e serviço de usuário são opcionais: instalados, não habilitados
 override_dh_installsystemd:

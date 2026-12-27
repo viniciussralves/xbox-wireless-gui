@@ -58,7 +58,11 @@ jobs:
       - name: Montar o pacote
         run: |
           dpkg-buildpackage -b -us -uc
-          dpkg-deb --contents ../xbox-wireless-gui_*.deb | grep -E 'ui/tester.py|backend/api.py'
+          dpkg-deb --contents ../xbox-wireless-gui_*.deb | tee /tmp/deb.txt
+          for f in usr/bin/xbox-wireless-gui usr/libexec/xbox-wireless-gui-helper; do
+            grep -E "^-rwx.* \./$f\$" /tmp/deb.txt
+          done
+          grep -F ui/tester.py /tmp/deb.txt
 
   rpm:
     runs-on: ubuntu-latest
