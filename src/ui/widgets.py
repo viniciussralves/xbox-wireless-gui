@@ -16,8 +16,9 @@ levelbar.warn block.filled { background: @warning_bg_color; }
 levelbar.crit block.filled { background: @error_bg_color; }
 .bat-pct { font-size: 14pt; font-weight: 800; }
 .dim { font-size: 10pt; opacity: .75; }
-.btn-std { min-width: 88px; min-height: 34px; border-radius: 9px; }
-.btn-icon { min-width: 34px; min-height: 34px; border-radius: 9px; }
+.btn-std { min-width: 56px; min-height: 36px; border-radius: 9px; padding: 0 10px; }
+.linked > button { min-height: 36px; padding: 0 12px; }
+.btn-icon { min-width: 36px; min-height: 36px; border-radius: 9px; padding: 0; }
 
 /* --- identidade visual / dashboard --- */
 .hero {
@@ -68,7 +69,6 @@ levelbar.crit block.filled { background: @error_bg_color; }
 """
 
 # Escala única de fontes da interface: cada papel, um tamanho.
-UI_FONT_CANVAS = 12      # todos os rótulos do desenho do controle
 WINDOW_MARGIN = 18       # respiro externo padrão de janelas e páginas
 WINDOW_SPACING = 12      # espaçamento vertical padrão
 

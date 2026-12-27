@@ -112,34 +112,34 @@ def set_pairing(enable: bool, dongle: str | None = None) -> tuple[bool, str]:
     """Precisa de root. Tenta escrita direta, senão pkexec (polkit)."""
     pf = _valid_pairing_file(get_pairing_file(dongle))
     if not pf:
-        return False, _("arquivo pairing não encontrado (dongle desplugado?)")
+        return False, _("adaptador não encontrado (está plugado?)")
     val = "1" if enable else "0"
     try:
         with open(pf, "w") as f:
             f.write(val + "\n")
-        return True, _("pairing=ativado") if enable else _("pairing=desativado")
+        return True, _("pareamento ligado") if enable else _("pareamento desligado")
     except PermissionError:
         pass  # cai para o helper/pkexec abaixo
     except OSError as e:
-        return False, _("falha ao escrever pairing: {e}").format(e=e)
+        return False, _("não foi possível mudar o pareamento: {e}").format(e=e)
     res = privclient.set_pairing(enable, pf)
     if res is not None:
         return res
     r = _run_helper("pairing", "on" if enable else "off", pf)
     if r is not None:
         if r.returncode == 0:
-            return True, _("pairing=ativado") if enable else _("pairing=desativado")
+            return True, _("pareamento ligado") if enable else _("pareamento desligado")
         return False, _helper_error(r)
     cmd = f"echo {val} > {shlex.quote(pf)}"
     try:
         r = _run_pkexec_shell(cmd)
         if r.returncode == 0:
-            return True, _("pairing=ativado") if enable else _("pairing=desativado")
+            return True, _("pareamento ligado") if enable else _("pareamento desligado")
         return False, (r.stderr or r.stdout or f"pkexec saiu {r.returncode}").strip()
     except subprocess.TimeoutExpired:
-        return False, _("timeout no pkexec")
+        return False, _("tempo esgotado esperando a senha")
     except FileNotFoundError:
-        return False, _("pkexec não encontrado")
+        return False, _("não há como pedir a senha de administrador (pkexec ausente)")
 
 
 def list_controllers() -> list[dict]:
@@ -194,10 +194,10 @@ def poweroff(index: int, dongle: str | None = None) -> tuple[bool, str]:
         return False, _("índice fora da faixa -1..15")
     base = dongle or (glob.glob("/sys/bus/usb/drivers/xone-dongle/*:*") or [None])[0]
     if not base:
-        return False, _("dongle xone não encontrado")
+        return False, _("adaptador não encontrado")
     pf = _valid_poweroff_file(os.path.join(base, "poweroff"))
     if not pf or not os.path.isfile(pf):
-        return False, _("arquivo poweroff não encontrado")
+        return False, _("o adaptador não permite desligar controles")
     val = str(idx)
     try:
         with open(pf, "w") as f:
@@ -225,9 +225,9 @@ def poweroff(index: int, dongle: str | None = None) -> tuple[bool, str]:
                           else _("controle {i} desligado").format(i=idx))
         return False, (r.stderr or r.stdout or f"pkexec saiu {r.returncode}").strip()
     except subprocess.TimeoutExpired:
-        return False, _("timeout no pkexec")
+        return False, _("tempo esgotado esperando a senha")
     except FileNotFoundError:
-        return False, _("pkexec não encontrado")
+        return False, _("não há como pedir a senha de administrador (pkexec ausente)")
 
 
 def _wakeup_file() -> str | None:
@@ -249,6 +249,11 @@ def _wakeup_file() -> str | None:
     return None
 
 
+def _wakeup_message(enable: bool) -> str:
+    return (_("o adaptador pode acordar o PC") if enable
+            else _("o adaptador não acorda mais o PC"))
+
+
 def get_wakeup() -> bool | None:
     pf = _wakeup_file()
     if not pf:
@@ -263,29 +268,29 @@ def get_wakeup() -> bool | None:
 def set_wakeup(enable: bool) -> tuple[bool, str]:
     pf = _wakeup_file()
     if not pf:
-        return False, _("dongle não encontrado para wakeup")
+        return False, _("adaptador não encontrado")
     val = "enabled" if enable else "disabled"
     try:
         with open(pf, "w") as f:
             f.write(val + "\n")
-        return True, _("wakeup {v}").format(v=val)
+        return True, _wakeup_message(enable)
     except PermissionError:
         pass
     except OSError as e:
-        return False, _("falha ao configurar wakeup: {e}").format(e=e)
+        return False, _("não foi possível mudar o despertar do PC: {e}").format(e=e)
     res = privclient.set_wakeup(pf, enable)
     if res is not None:
         return res
     r = _run_helper("wakeup", pf, "on" if enable else "off")
     if r is not None:
         if r.returncode == 0:
-            return True, _("wakeup {v}").format(v=val)
+            return True, _wakeup_message(enable)
         return False, _helper_error(r)
     cmd = f"printf '%s\\n' {shlex.quote(val)} > {shlex.quote(pf)}"
     try:
         r = _run_pkexec_shell(cmd)
         if r.returncode == 0:
-            return True, _("wakeup {v}").format(v=val)
+            return True, _wakeup_message(enable)
         return False, (r.stderr or r.stdout or f"pkexec saiu {r.returncode}").strip()
     except Exception as e:  # noqa: BLE001
         return False, str(e)

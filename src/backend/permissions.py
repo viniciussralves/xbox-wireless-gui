@@ -152,20 +152,20 @@ def status() -> dict:
     ev_ok, ev_info = evdev_readable()
     problems: list[str] = []
     if not rule:
-        problems.append(_("regra udev ausente"))
+        problems.append(_("regra de permissão ausente"))
     if not ingroup:
         problems.append(_("usuário fora do grupo {g}").format(g=CONTROL_GROUP))
     elif not effective:
         problems.append(_("sessão sem o grupo {g} (entre de novo)").format(
             g=CONTROL_GROUP))
     if not leds_ok:
-        problems.append(_("LED sem escrita ({n})").format(n=len(leds_bad)))
+        problems.append(_("sem permissão para o LED").format(n=len(leds_bad)))
     if not pair_ok:
-        problems.append(_("pairing sem escrita ({n})").format(n=len(pair_bad)))
+        problems.append(_("sem permissão para parear").format(n=len(pair_bad)))
     if not power_ok:
-        problems.append(_("poweroff sem escrita ({n})").format(n=len(power_bad)))
+        problems.append(_("sem permissão para desligar controles").format(n=len(power_bad)))
     if not ev_ok:
-        problems.append(_("evdev sem leitura ({info})").format(info=ev_info))
+        problems.append(_("sem permissão para ler o controle ({info})").format(info=ev_info))
     return {"ok": not problems, "rule": rule, "in_input_group": ingroup,
             "in_control_group": ingroup,
             "leds_ok": leds_ok, "pairing_ok": pair_ok,
@@ -247,7 +247,7 @@ def install_fix() -> tuple[bool, str]:
         return _finish_fix() if res[0] else res
     pkexec = _pkexec()
     if not pkexec:
-        return False, _("pkexec não encontrado")
+        return False, _("não há como pedir a senha de administrador (pkexec ausente)")
     helper = _helper()
     if helper:
         try:
@@ -256,10 +256,10 @@ def install_fix() -> tuple[bool, str]:
         except subprocess.TimeoutExpired:
             return False, _("timeout instalando a regra")
         except OSError as e:
-            return False, _("falha ao chamar pkexec: {e}").format(e=e)
+            return False, _("falha ao pedir a senha: {e}").format(e=e)
         if r.returncode != 0:
             err = (r.stderr or r.stdout or "").strip()
-            return False, err or _("pkexec saiu {c}").format(c=r.returncode)
+            return False, err or _("o pedido de senha falhou (código {c})").format(c=r.returncode)
         return _finish_fix()
     rule_path = os.path.join("/etc/udev/rules.d", RULE_NAME)
     script = f"""set -eu
@@ -282,8 +282,8 @@ chmod g+w /sys/class/leds/gip*/brightness /sys/class/leds/gip*/mode \
     except subprocess.TimeoutExpired:
         return False, _("timeout instalando a regra")
     except OSError as e:
-        return False, _("falha ao chamar pkexec: {e}").format(e=e)
+        return False, _("falha ao pedir a senha: {e}").format(e=e)
     if r.returncode != 0:
         err = (r.stderr or r.stdout or "").strip()
-        return False, err or _("pkexec saiu {c}").format(c=r.returncode)
+        return False, err or _("o pedido de senha falhou (código {c})").format(c=r.returncode)
     return _finish_fix()

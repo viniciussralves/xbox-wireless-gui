@@ -279,7 +279,7 @@ class TestTesterWindow(unittest.TestCase):
         w._state["hat"] = (1, 0)
         w._state["a"] = False
         w._update_labels()
-        self.assertIn("D-Pad", w.status_label.get_text())
+        self.assertIn("Direcional", w.status_label.get_text())
         w._state["hat"] = (0, 0)
         w._update_labels()
         self.assertEqual(w.status_label.get_text(),

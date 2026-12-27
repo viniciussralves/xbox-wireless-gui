@@ -14,6 +14,7 @@ from tests import _env  # noqa: F401
 from tests import test_main_window as fixtures
 
 from backend import api, audio, background, bluetooth, diagnostics, detector
+from backend import models
 from backend import updates, xone
 
 main = fixtures.main
@@ -147,6 +148,35 @@ class TestBackendRegressions(unittest.TestCase):
              mock.patch.object(main.sys, "argv", ["x", "--verbose"]):
             main.main()
         app.return_value.run.assert_called_once_with(["x"])
+
+
+class TestControllerModel(unittest.TestCase):
+    def test_family_from_usb_ids(self):
+        self.assertEqual(models.identify(0x045E, 0x02EA), ("Xbox One S", "one"))
+        self.assertEqual(models.identify(0x045E, 0x0B12),
+                         ("Xbox Series X|S", "series"))
+
+    def test_unknown_product_follows_the_share_button(self):
+        self.assertEqual(models.identify(0x1234, 1, [models.KEY_RECORD])[1],
+                         "series")
+        self.assertEqual(models.identify(None, "x")[1], "one")
+
+    def test_both_families_draw_with_everything_pressed(self):
+        import cairo
+        from backend import inputs
+        from ui import controller_art
+
+        state = inputs.new_state()
+        state.update({name: True for name in inputs.BUTTONS})
+        state.update(lt=0.5, rt=1.0, lx=1.0, ry=-1.0, hat=(1, -1))
+        images = {}
+        for family in ("one", "series"):
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 520, 360)
+            controller_art.draw(cairo.Context(surface), 520, 360, state,
+                                family, (0.2, 0.2, 0.2), (0.2, 0.8, 0.3))
+            surface.flush()
+            images[family] = bytes(surface.get_data())
+        self.assertNotEqual(images["one"], images["series"])
 
 
 class TestTranslations(unittest.TestCase):

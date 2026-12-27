@@ -32,12 +32,12 @@ def set_pairing() -> tuple[bool, str]:
     """xow entra em pairing com: systemctl kill -s SIGUSR1 xow (precisa sudo)."""
     pkexec = _pkexec()
     if not pkexec:
-        return False, _("pkexec não encontrado")
+        return False, _("não há como pedir a senha de administrador (pkexec ausente)")
     cmd = [pkexec, "systemctl", "kill", "-s", "SIGUSR1", "xow"]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
         if r.returncode == 0:
-            return True, _("xow em modo pairing (20s). Ligue o controle.")
+            return True, _("pareando por 20 s: ligue o controle")
         return False, (r.stderr or r.stdout).strip()
     except Exception as e:  # noqa: BLE001
         return False, str(e)
@@ -75,7 +75,7 @@ def service_control(action: str) -> tuple[bool, str]:
             pass
     pkexec = _pkexec()
     if not pkexec:
-        return False, _("pkexec não encontrado")
+        return False, _("não há como pedir a senha de administrador (pkexec ausente)")
     try:
         r = subprocess.run([pkexec, "systemctl", action, "xow"],
                            capture_output=True, text=True, timeout=60)

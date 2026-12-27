@@ -16,7 +16,7 @@ Empacotamento alvo: **Fedora (RPM/COPR)**.
 ## Estado atual (testado em Fedora 44 KDE)
 - `xone_dongle` + dongle `045e:02e6` detectados, `pairing=0`, controle conectado.
 - GTK4 + Libadwaita + UPowerGlib OK. `python3-evdev`, `evtest` instalados via dnf.
-- Suite com 273 testes, cobertura de linha ≥95% em `src/`.
+- Suite com 276 testes, cobertura de linha ≥95% em `src/`.
 
 ## Uso (dev)
 ```sh

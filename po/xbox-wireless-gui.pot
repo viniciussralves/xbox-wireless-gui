@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: xbox-wireless-gui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 12:58-0300\n"
+"POT-Creation-Date: 2026-12-27 13:11-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -52,7 +52,7 @@ msgid "crítico"
 msgstr ""
 
 #: src/main.py
-msgid "Dongle xone"
+msgid "Adaptador sem fio"
 msgstr ""
 
 #: src/main.py
@@ -60,7 +60,7 @@ msgid "Bluetooth"
 msgstr ""
 
 #: src/main.py
-msgid "USB/evdev"
+msgid "USB"
 msgstr ""
 
 #: src/main.py src/backend/battery.py
@@ -97,7 +97,7 @@ msgstr ""
 
 #: src/main.py
 #, python-brace-format
-msgid "serial {s}"
+msgid "Nº de série {s}"
 msgstr ""
 
 #: src/main.py
@@ -105,15 +105,11 @@ msgid "Informações"
 msgstr ""
 
 #: src/main.py
-msgid "Renomear"
-msgstr ""
-
-#: src/main.py
 msgid "Copiar informações do controle"
 msgstr ""
 
-#: src/main.py src/ui/history.py
-msgid "Histórico de bateria"
+#: src/main.py
+msgid "Renomear"
 msgstr ""
 
 #: src/main.py
@@ -121,15 +117,15 @@ msgid "Bateria"
 msgstr ""
 
 #: src/main.py
-msgid "via UPower"
+msgid "sem dados ainda"
+msgstr ""
+
+#: src/main.py
+msgid "Histórico"
 msgstr ""
 
 #: src/main.py
 msgid "Modo do LED (preserva o atual por padrão)"
-msgstr ""
-
-#: src/main.py
-msgid "Aplicar"
 msgstr ""
 
 #: src/main.py
@@ -141,7 +137,7 @@ msgid "Efeito"
 msgstr ""
 
 #: src/main.py
-msgid "Desligar"
+msgid "Aplicar"
 msgstr ""
 
 #: src/main.py
@@ -150,6 +146,10 @@ msgstr ""
 
 #: src/main.py
 msgid "para religar, aperte o botão Xbox"
+msgstr ""
+
+#: src/main.py
+msgid "Desligar"
 msgstr ""
 
 #: src/main.py
@@ -169,11 +169,11 @@ msgid "Vibrar"
 msgstr ""
 
 #: src/main.py
-msgid "Abrir"
+msgid "Testar botões"
 msgstr ""
 
 #: src/main.py
-msgid "Testar botões"
+msgid "Abrir"
 msgstr ""
 
 #: src/main.py
@@ -210,12 +210,12 @@ msgstr ""
 
 #: src/main.py
 #, python-brace-format
-msgid "Serial: {s}"
+msgid "Número de série: {s}"
 msgstr ""
 
 #: src/main.py
 #, python-brace-format
-msgid "evdev: {p}"
+msgid "Caminho: {p}"
 msgstr ""
 
 #: src/main.py
@@ -248,11 +248,11 @@ msgid "Detectando…"
 msgstr ""
 
 #: src/main.py
-msgid "Qual dongle usar para pairing/LED"
+msgid "Qual adaptador usar para parear"
 msgstr ""
 
 #: src/main.py
-msgid "Dongle"
+msgid "Adaptador"
 msgstr ""
 
 #: src/main.py
@@ -356,7 +356,7 @@ msgid "Instalar"
 msgstr ""
 
 #: src/main.py
-msgid "Roda o script oficial com pkexec"
+msgid "Roda o script oficial (pede senha de administrador)"
 msgstr ""
 
 #: src/main.py
@@ -396,7 +396,7 @@ msgid "Ajustar"
 msgstr ""
 
 #: src/main.py
-msgid "Instala a regra udev e ajusta o grupo xboxwireless"
+msgid "Permite usar o adaptador sem pedir senha a cada vez"
 msgstr ""
 
 #: src/main.py
@@ -481,7 +481,7 @@ msgid "Desligar pareamento"
 msgstr ""
 
 #: src/main.py
-msgid "evita deixar o dongle pareável para sempre"
+msgid "evita deixar o adaptador visível para sempre"
 msgstr ""
 
 #: src/main.py
@@ -655,10 +655,10 @@ msgstr ""
 
 #: src/main.py
 #, python-brace-format
-msgid "O nome fica salvo pelo serial {s}."
+msgid "O nome fica salvo para este controle (série {s})."
 msgstr ""
 
-#: src/main.py src/ui/tester.py
+#: src/main.py
 msgid "Controle"
 msgstr ""
 
@@ -821,13 +821,13 @@ msgid "firmware ausente — {d}"
 msgstr ""
 
 #: src/main.py
-msgid "Instalar firmware do dongle?"
+msgid "Instalar firmware do adaptador?"
 msgstr ""
 
 #: src/main.py
 msgid ""
-"Roda o script oficial com pkexec. O firmware é sujeito aos Termos de Uso da "
-"Microsoft, precisa de internet e pode levar minutos."
+"O script oficial pede a senha de administrador. O firmware é sujeito aos "
+"Termos de Uso da Microsoft, precisa de internet e pode levar minutos."
 msgstr ""
 
 #: src/main.py
@@ -927,7 +927,7 @@ msgstr ""
 
 #: src/main.py
 #, python-brace-format
-msgid "xow em pairing ({n}s restantes)"
+msgid "pareando ({n}s restantes)"
 msgstr ""
 
 #: src/main.py
@@ -952,7 +952,7 @@ msgid "Adaptador detectado, driver xone inativo"
 msgstr ""
 
 #: src/main.py
-msgid "Nenhum dongle detectado"
+msgid "Nenhum adaptador detectado"
 msgstr ""
 
 #: src/main.py
@@ -1006,15 +1006,15 @@ msgstr ""
 
 #: src/main.py
 #, python-brace-format
-msgid "Adaptador sem fio • LED: {m}"
-msgstr ""
-
-#: src/main.py
-msgid "Outra conexão"
+msgid "{model} • LED: {m}"
 msgstr ""
 
 #: src/main.py
 msgid " (virtual)"
+msgstr ""
+
+#: src/main.py src/ui/history.py
+msgid "Histórico de bateria"
 msgstr ""
 
 #: src/main.py
@@ -1022,7 +1022,7 @@ msgid "Sem dados de bateria"
 msgstr ""
 
 #: src/main.py
-msgid "UPower não reportou nenhum controle"
+msgid "o sistema não informou a bateria de nenhum controle"
 msgstr ""
 
 #: src/main.py
@@ -1042,11 +1042,11 @@ msgid "Sem driver para parear"
 msgstr ""
 
 #: src/main.py
-msgid "Nenhum gamepad evdev encontrado"
+msgid "Nenhum controle encontrado"
 msgstr ""
 
 #: src/main.py
-msgid "xow não desliga o pairing manualmente (o serviço encerra sozinho)"
+msgid "o xow não permite desligar o pareamento (ele encerra sozinho)"
 msgstr ""
 
 #: src/main.py
@@ -1073,7 +1073,7 @@ msgid "{n} amostras • mínimo {mn:.0f}% • máximo {mx:.0f}% • último {las
 msgstr ""
 
 #: src/ui/history.py
-msgid "sem histórico do UPower"
+msgid "sem histórico de bateria"
 msgstr ""
 
 #: src/ui/history.py
@@ -1130,7 +1130,7 @@ msgid "vale só para o desenho do testador"
 msgstr ""
 
 #: src/ui/tester.py
-msgid "eventos evdev aparecem aqui"
+msgid "os últimos eventos aparecem aqui"
 msgstr ""
 
 #: src/ui/tester.py
@@ -1138,11 +1138,11 @@ msgid "Mapeamento"
 msgstr ""
 
 #: src/ui/tester.py
-msgid "código evdev → botão do desenho"
+msgid "código do sistema → botão do desenho"
 msgstr ""
 
 #: src/ui/tester.py
-msgid "Referência evdev"
+msgid "Referência técnica"
 msgstr ""
 
 #: src/ui/tester.py
@@ -1152,7 +1152,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/tester.py
-msgid "Nenhum gamepad evdev encontrado (python3-evdev instalado?)"
+msgid "Nenhum controle encontrado (o python3-evdev está instalado?)"
 msgstr ""
 
 #: src/ui/tester.py
@@ -1165,8 +1165,7 @@ msgid "Lendo {name} — aperte os botões…"
 msgstr ""
 
 #: src/ui/tester.py
-#, python-brace-format
-msgid "Sem permissão em {path} (uaccess/udev ou grupo xboxwireless)"
+msgid "Sem permissão para ler o controle (veja Ajustes → Permissões)"
 msgstr ""
 
 #: src/ui/tester.py
@@ -1190,7 +1189,7 @@ msgstr ""
 
 #: src/ui/tester.py
 #, python-brace-format
-msgid "D-Pad: x={x:+d} y={y:+d}"
+msgid "Direcional: x={x:+d} y={y:+d}"
 msgstr ""
 
 #: src/ui/tester.py
@@ -1243,7 +1242,7 @@ msgid "controle"
 msgstr ""
 
 #: src/backend/battery.py
-msgid "UPower indisponível"
+msgid "Bateria indisponível"
 msgstr ""
 
 #: src/backend/bluetooth.py
@@ -1312,7 +1311,7 @@ msgstr ""
 
 #: src/backend/firmware.py src/backend/permissions.py src/backend/xone.py
 #: src/backend/xow.py
-msgid "pkexec não encontrado"
+msgid "não há como pedir a senha de administrador (pkexec ausente)"
 msgstr ""
 
 #: src/backend/firmware.py
@@ -1350,7 +1349,7 @@ msgid "python3-evdev ausente (leitura não testada)"
 msgstr ""
 
 #: src/backend/permissions.py
-msgid "regra udev ausente"
+msgid "regra de permissão ausente"
 msgstr ""
 
 #: src/backend/permissions.py
@@ -1364,23 +1363,20 @@ msgid "sessão sem o grupo {g} (entre de novo)"
 msgstr ""
 
 #: src/backend/permissions.py
-#, python-brace-format
-msgid "LED sem escrita ({n})"
+msgid "sem permissão para o LED"
+msgstr ""
+
+#: src/backend/permissions.py
+msgid "sem permissão para parear"
+msgstr ""
+
+#: src/backend/permissions.py
+msgid "sem permissão para desligar controles"
 msgstr ""
 
 #: src/backend/permissions.py
 #, python-brace-format
-msgid "pairing sem escrita ({n})"
-msgstr ""
-
-#: src/backend/permissions.py
-#, python-brace-format
-msgid "poweroff sem escrita ({n})"
-msgstr ""
-
-#: src/backend/permissions.py
-#, python-brace-format
-msgid "evdev sem leitura ({info})"
+msgid "sem permissão para ler o controle ({info})"
 msgstr ""
 
 #: src/backend/permissions.py
@@ -1415,12 +1411,12 @@ msgstr ""
 
 #: src/backend/permissions.py
 #, python-brace-format
-msgid "falha ao chamar pkexec: {e}"
+msgid "falha ao pedir a senha: {e}"
 msgstr ""
 
 #: src/backend/permissions.py
 #, python-brace-format
-msgid "pkexec saiu {c}"
+msgid "o pedido de senha falhou (código {c})"
 msgstr ""
 
 #: src/backend/privclient.py
@@ -1452,29 +1448,28 @@ msgid "vibração enviada em {path}"
 msgstr ""
 
 #: src/backend/rumble.py
+msgid "sem permissão para vibrar (veja Ajustes → Permissões)"
+msgstr ""
+
+#: src/backend/xone.py
+msgid "adaptador não encontrado (está plugado?)"
+msgstr ""
+
+#: src/backend/xone.py
+msgid "pareamento ligado"
+msgstr ""
+
+#: src/backend/xone.py
+msgid "pareamento desligado"
+msgstr ""
+
+#: src/backend/xone.py
 #, python-brace-format
-msgid "sem permissão em {path} (regra udev/uaccess ou grupo xboxwireless)"
+msgid "não foi possível mudar o pareamento: {e}"
 msgstr ""
 
 #: src/backend/xone.py
-msgid "arquivo pairing não encontrado (dongle desplugado?)"
-msgstr ""
-
-#: src/backend/xone.py
-msgid "pairing=ativado"
-msgstr ""
-
-#: src/backend/xone.py
-msgid "pairing=desativado"
-msgstr ""
-
-#: src/backend/xone.py
-#, python-brace-format
-msgid "falha ao escrever pairing: {e}"
-msgstr ""
-
-#: src/backend/xone.py
-msgid "timeout no pkexec"
+msgid "tempo esgotado esperando a senha"
 msgstr ""
 
 #: src/backend/xone.py
@@ -1482,11 +1477,11 @@ msgid "índice fora da faixa -1..15"
 msgstr ""
 
 #: src/backend/xone.py
-msgid "dongle xone não encontrado"
+msgid "adaptador não encontrado"
 msgstr ""
 
 #: src/backend/xone.py
-msgid "arquivo poweroff não encontrado"
+msgid "o adaptador não permite desligar controles"
 msgstr ""
 
 #: src/backend/xone.py
@@ -1504,17 +1499,16 @@ msgid "falha ao desligar controle: {e}"
 msgstr ""
 
 #: src/backend/xone.py
-msgid "dongle não encontrado para wakeup"
+msgid "o adaptador pode acordar o PC"
+msgstr ""
+
+#: src/backend/xone.py
+msgid "o adaptador não acorda mais o PC"
 msgstr ""
 
 #: src/backend/xone.py
 #, python-brace-format
-msgid "wakeup {v}"
-msgstr ""
-
-#: src/backend/xone.py
-#, python-brace-format
-msgid "falha ao configurar wakeup: {e}"
+msgid "não foi possível mudar o despertar do PC: {e}"
 msgstr ""
 
 #: src/backend/xone.py
@@ -1560,7 +1554,7 @@ msgid "falha ao escrever LED: {e}"
 msgstr ""
 
 #: src/backend/xow.py
-msgid "xow em modo pairing (20s). Ligue o controle."
+msgid "pareando por 20 s: ligue o controle"
 msgstr ""
 
 #: src/backend/xow.py

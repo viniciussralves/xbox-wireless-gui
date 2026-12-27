@@ -49,7 +49,7 @@ class BatteryHistoryWindow(Adw.Window):
                       n=s["count"], mn=s["min"], mx=s["max"],
                       last=s["last"]))
         else:
-            self.summary.set_text(_("sem histórico do UPower"))
+            self.summary.set_text(_("sem histórico de bateria"))
         self.summary.add_css_class("dim")
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         panel.add_css_class("panel")

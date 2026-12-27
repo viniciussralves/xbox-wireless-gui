@@ -198,7 +198,7 @@ class TestXoneFull(unittest.TestCase):
              mock.patch("builtins.open", m):
             ok, msg = xone.set_pairing(True)
         self.assertTrue(ok)
-        self.assertIn("ativado", msg)
+        self.assertIn("ligado", msg)
 
     def test_set_pairing_oserror(self):
         with mock.patch("backend.xone.get_pairing_file",

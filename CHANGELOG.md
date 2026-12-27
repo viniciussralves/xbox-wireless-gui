@@ -34,6 +34,12 @@ inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Ajustes divididos em grupos; textos sem caminhos do sistema.
 - Testador mostra a leitura sem rolar e identifica o botão Xbox.
 
+### Controles e testador
+- O testador desenha o controle de acordo com o modelo conectado (Xbox One ou
+  Series), com o botão Share só no Series.
+- Cartão do controle com ícones, botões da mesma largura e o nome do modelo.
+- Mensagens sem jargão (“pareamento ligado” no lugar de `pairing=ativado`).
+
 ### Alterado
 - Diagnóstico oculta MAC, número de série e a pasta pessoal.
 - Helper privilegiado mais restrito (LED, wakeup e permissões).
