@@ -7,66 +7,243 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib  # noqa: E402
 
 from backend.i18n import _
+from ui import controller_art
 
+
+# Verde Xbox usado no CSS e nos desenhos em cairo.
+ACCENT = (0.22, 0.85, 0.33)
+INK = (0.90, 0.95, 0.91)
 
 CSS = b"""
-levelbar block { border-radius: 4px; min-height: 10px; }
-levelbar block.filled { background: @success_bg_color; }
-levelbar.warn block.filled { background: @warning_bg_color; }
-levelbar.crit block.filled { background: @error_bg_color; }
+/* --- paleta: preto esverdeado, luz verde do botao Xbox --- */
+@define-color accent_bg_color #1f9e35;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #4fe06a;
+@define-color window_bg_color #0a0e0b;
+@define-color window_fg_color #e6f2e8;
+@define-color view_bg_color #0d120e;
+@define-color view_fg_color #e6f2e8;
+@define-color headerbar_bg_color #0a0e0b;
+@define-color headerbar_fg_color #e6f2e8;
+@define-color card_bg_color #141b16;
+@define-color card_fg_color #e6f2e8;
+@define-color dialog_bg_color #141b16;
+@define-color dialog_fg_color #e6f2e8;
+@define-color popover_bg_color #18211b;
+@define-color popover_fg_color #e6f2e8;
+@define-color success_color #4fe06a;
+@define-color success_bg_color #1f9e35;
+@define-color warning_color #ffc83d;
+@define-color warning_bg_color #e5a50a;
+@define-color error_color #ff7a70;
+@define-color error_bg_color #d13438;
+@define-color line_color #26332a;
+
+window.gamer { background-color: @window_bg_color; }
+window.gamer headerbar { background: transparent; box-shadow: none; }
+window.gamer .boxed-list, window.gamer list.boxed-list {
+    background-color: @card_bg_color;
+    border: 1px solid @line_color;
+    box-shadow: none;
+}
+window.gamer preferencesgroup > box > box.header label.heading,
+window.gamer preferencesgroup .heading { font-size: 12pt; font-weight: 800; }
+
+/* --- medidores --- */
+levelbar trough { background: transparent; }
+levelbar block { border-radius: 3px; min-height: 8px; }
+levelbar block.empty { background: #26332a; }
+levelbar block.filled { background: @success_color; }
+levelbar.warn block.filled { background: @warning_color; }
+levelbar.crit block.filled { background: @error_color; }
+scale trough { background: #26332a; min-height: 6px; }
+scale highlight { background: @accent_color; }
 .bat-pct { font-size: 14pt; font-weight: 800; }
 .dim { font-size: 10pt; opacity: .75; }
-.btn-std { min-width: 56px; min-height: 36px; border-radius: 9px; padding: 0 10px; }
-.linked > button { min-height: 36px; padding: 0 12px; }
-.btn-icon { min-width: 36px; min-height: 36px; border-radius: 9px; padding: 0; }
 
-/* --- identidade visual / dashboard --- */
-.hero {
-    background-image: linear-gradient(135deg, alpha(@accent_bg_color, 0.20),
-                                      alpha(@accent_bg_color, 0.03));
-    border: 1px solid alpha(@accent_bg_color, 0.28);
-    border-radius: 16px;
-    padding: 14px;
+/* --- botoes --- */
+.btn-std { min-width: 56px; min-height: 36px; border-radius: 8px; padding: 0 10px; }
+.linked > button { min-height: 36px; padding: 0 12px; }
+.btn-icon { min-width: 36px; min-height: 36px; border-radius: 8px; padding: 0; }
+.btn-hero {
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 8px;
+    font-weight: 800;
+    color: #04140a;
+    background: @accent_color;
 }
-.hero-title { font-size: 15pt; font-weight: 800; }
-.hero-subtitle { font-size: 10pt; opacity: .80; }
-.stat-card {
-    background: alpha(@card_bg_color, 0.80);
-    border: 1px solid alpha(@borders, 0.55);
+.btn-hero:hover { background: #74ec8a; }
+.btn-hero:active { background: #35c451; }
+
+/* --- menu lateral --- */
+.rail { padding: 8px 0 12px 12px; }
+.rail button {
+    min-width: 76px;
+    padding: 10px 4px;
     border-radius: 12px;
-    padding: 8px 10px;
+    background: transparent;
+    color: alpha(@window_fg_color, .72);
+    font-size: 9pt;
+    font-weight: 700;
 }
-.stat-value { font-size: 14pt; font-weight: 800; }
-.stat-label { font-size: 9pt; opacity: .70; }
+.rail button:hover { background: #141b16; color: @window_fg_color; }
+.rail button:checked {
+    background: alpha(@accent_bg_color, .24);
+    color: @accent_color;
+}
+
+viewswitcherbar button:checked { color: @accent_color; }
+
+/* --- painel principal --- */
+.hero {
+    background-color: #0f1711;
+    background-image: radial-gradient(circle at 78% 45%,
+        alpha(@accent_bg_color, .50), alpha(@accent_bg_color, 0) 62%);
+    border: 1px solid @line_color;
+    border-radius: 20px;
+    padding: 22px;
+}
+.hero.offline {
+    background-image: radial-gradient(circle at 78% 45%,
+        alpha(#5b6b60, .28), alpha(#5b6b60, 0) 60%);
+}
+.hero.alert {
+    background-image: radial-gradient(circle at 78% 45%,
+        alpha(@warning_bg_color, .30), alpha(@warning_bg_color, 0) 60%);
+}
+@keyframes searching {
+    from { border-color: @line_color; box-shadow: 0 0 0 0 alpha(@accent_color, .45); }
+    to { border-color: @accent_color; box-shadow: 0 0 0 7px alpha(@accent_color, 0); }
+}
+.hero.pairing { animation: searching 1.4s ease-out infinite; }
+.hero-title { font-size: 25pt; font-weight: 900; }
+.hero-subtitle { font-size: 11pt; opacity: .82; }
+.stats flowboxchild { padding: 0; }
+.stat-card {
+    background: @card_bg_color;
+    border: 1px solid @line_color;
+    border-radius: 14px;
+    padding: 12px 14px;
+}
+.stat-card image { color: @accent_color; }
+.stat-value { font-size: 15pt; font-weight: 800; font-feature-settings: "tnum"; }
+.stat-label { font-size: 9pt; opacity: .72; }
 .battery-chip {
-    border-radius: 999px;
+    border-radius: 6px;
     padding: 3px 9px;
     font-size: 9pt;
     font-weight: 700;
-    background: alpha(@success_bg_color, 0.16);
+    color: @success_color;
+    background: alpha(@success_bg_color, 0.20);
 }
 .battery-chip.low { background: alpha(@warning_bg_color, 0.20); color: @warning_color; }
-.battery-chip.crit { background: alpha(@error_bg_color, 0.20); color: @error_color; }
+.battery-chip.crit { background: alpha(@error_bg_color, 0.24); color: @error_color; }
+
+/* --- avisos --- */
 .notification-bar {
-    margin: 10px 18px 0 18px;
+    margin: 6px 18px 0 18px;
     padding: 11px 14px;
     border-radius: 12px;
-    background: alpha(@card_bg_color, 0.96);
-    border: 1px solid alpha(@borders, 0.65);
+    background: #18211b;
+    border: 1px solid @line_color;
 }
-.notification-bar.info { border-left: 4px solid @accent_bg_color; }
-.notification-bar.ok { border-left: 4px solid @success_color; }
-.notification-bar.warn { border-left: 4px solid @warning_color; }
-.notification-bar.err { border-left: 4px solid @error_color; }
+.notification-bar.info > image { color: @window_fg_color; }
+.notification-bar.ok { border-color: alpha(@success_color, .55); }
+.notification-bar.ok > image { color: @success_color; }
+.notification-bar.warn { border-color: alpha(@warning_color, .55); }
+.notification-bar.warn > image { color: @warning_color; }
+.notification-bar.err { border-color: alpha(@error_color, .60); }
+.notification-bar.err > image { color: @error_color; }
 .notification-title { font-weight: 700; }
-.notification-detail { font-size: 9.5pt; opacity: .78; }
+.notification-detail { font-size: 9.5pt; opacity: .80; }
+
 .panel {
-    background: alpha(@card_bg_color, 0.65);
-    border: 1px solid alpha(@borders, 0.55);
+    background: @card_bg_color;
+    border: 1px solid @line_color;
     border-radius: 16px;
     padding: 14px;
 }
+.panel.stage {
+    background-image: radial-gradient(circle at 50% 42%,
+        alpha(@accent_bg_color, .30), alpha(@accent_bg_color, 0) 60%);
+}
+.readout { font-family: monospace; font-size: 9.5pt; opacity: .82; }
 """
+
+
+def use_gamer_style(window: Gtk.Window):
+    """Tema escuro próprio do app, igual em todas as janelas."""
+    Adw.StyleManager.get_default().set_color_scheme(
+        Adw.ColorScheme.FORCE_DARK)
+    window.add_css_class("gamer")
+
+
+class ControllerArt(Gtk.DrawingArea):
+    """Controle decorativo: aceso quando há um conectado."""
+
+    def __init__(self, width: int, height: int):
+        super().__init__()
+        self.family = "one"
+        self.lit = False
+        self._size = (width, height)
+        self.set_accessible_role(Gtk.AccessibleRole.PRESENTATION)
+        self.set_draw_func(self._draw)
+
+    def do_measure(self, orientation, _for_size):
+        """Encolhe na largura quando falta espaço para o texto ao lado."""
+        width, height = self._size
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return min(width, 64), width, -1, -1
+        return height, height, -1, -1
+
+    def set_state(self, lit: bool, family: str = "one"):
+        if (lit, family) != (self.lit, self.family):
+            self.lit, self.family = lit, family
+            self.queue_draw()
+
+    def _draw(self, _area, cr, w: int, h: int):
+        controller_art.draw(cr, w, h, {"xbox": self.lit}, self.family,
+                            INK if self.lit else (0.50, 0.56, 0.52),
+                            ACCENT, labels=False)
+
+
+class NavRail(Gtk.Box):
+    """Menu lateral ligado a um ``Adw.ViewStack``."""
+
+    def __init__(self, stack: Adw.ViewStack):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.add_css_class("rail")
+        self._stack = stack
+        self.buttons: dict[str, Gtk.ToggleButton] = {}
+        first = None
+        for page in stack.get_pages():
+            name = page.get_name()
+            icon = Gtk.Image.new_from_icon_name(page.get_icon_name())
+            icon.set_pixel_size(22)
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            content.append(icon)
+            content.append(Gtk.Label(label=page.get_title()))
+            button = Gtk.ToggleButton(child=content)
+            a11y_label(button, page.get_title())
+            if first is None:
+                first = button
+            else:
+                button.set_group(first)
+            button.connect("toggled", self._on_toggled, name)
+            self.buttons[name] = button
+            self.append(button)
+        stack.connect("notify::visible-child-name", self._sync)
+        self._sync()
+
+    def _on_toggled(self, button, name: str):
+        if button.get_active():
+            self._stack.set_visible_child_name(name)
+
+    def _sync(self, *_args):
+        button = self.buttons.get(self._stack.get_visible_child_name())
+        if button is not None:
+            button.set_active(True)
 
 # Escala única de fontes da interface: cada papel, um tamanho.
 WINDOW_MARGIN = 18       # respiro externo padrão de janelas e páginas
@@ -143,7 +320,7 @@ class NotificationBar(Gtk.Revealer):
 
     KINDS = {
         "info": "dialog-information-symbolic",
-        "ok": "emblem-ok-symbolic",
+        "ok": "object-select-symbolic",
         "warn": "dialog-warning-symbolic",
         "err": "dialog-error-symbolic",
     }

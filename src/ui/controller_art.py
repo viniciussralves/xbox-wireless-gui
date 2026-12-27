@@ -7,12 +7,14 @@ botão Share, que só o Series tem.
 from __future__ import annotations
 import math
 
+import cairo
+
 WIDTH, HEIGHT = 520, 360
 FACE_COLORS = {
-    "a": (0.25, 0.73, 0.31),
-    "b": (0.90, 0.26, 0.24),
-    "x": (0.20, 0.52, 0.92),
-    "y": (0.95, 0.72, 0.10),
+    "a": (0.32, 0.85, 0.40),
+    "b": (1.00, 0.42, 0.38),
+    "x": (0.38, 0.68, 1.00),
+    "y": (1.00, 0.80, 0.24),
 }
 LEFT_STICK = (158, 138)
 RIGHT_STICK = (314, 208)
@@ -55,11 +57,15 @@ def _circle(cr, x, y, r):
 
 
 def draw(cr, width: int, height: int, state: dict, family: str,
-         fg: tuple, accent: tuple):
-    scale = min(width / WIDTH, height / HEIGHT)
+         fg: tuple, accent: tuple, labels: bool = True):
+    """``labels=False`` tira os textos e aproveita melhor o espaço."""
+    left, top, art_w, art_h = (
+        (0, 0, WIDTH, HEIGHT) if labels else (26, 20, 468, 332))
+    scale = min(width / art_w, height / art_h)
     cr.save()
-    cr.translate((width - WIDTH * scale) / 2.0, (height - HEIGHT * scale) / 2.0)
+    cr.translate((width - art_w * scale) / 2.0, (height - art_h * scale) / 2.0)
     cr.scale(scale, scale)
+    cr.translate(-left, -top)
     cr.set_line_cap(1)
     cr.set_line_join(1)
 
@@ -67,6 +73,11 @@ def draw(cr, width: int, height: int, state: dict, family: str,
               idle: float = 0.10):
         """Preenche e contorna o caminho atual."""
         if on:
+            # halo: o que está aceso ilumina em volta
+            for spread, alpha in ((14, 0.10), (8, 0.16), (4, 0.24)):
+                cr.set_source_rgba(*(color or accent), alpha)
+                cr.set_line_width(spread)
+                cr.stroke_preserve()
             cr.set_source_rgba(*(color or accent), 0.90)
         else:
             cr.set_source_rgba(*fg, idle)
@@ -77,6 +88,8 @@ def draw(cr, width: int, height: int, state: dict, family: str,
         cr.stroke()
 
     def label(x, y, text, size=12, color=None, alpha=0.95):
+        if not labels:
+            return
         cr.new_path()
         cr.set_font_size(size)
         ext = cr.text_extents(text)
@@ -113,7 +126,15 @@ def draw(cr, width: int, height: int, state: dict, family: str,
 
     # ---- corpo ----
     _body(cr)
-    paint(idle=0.06)
+    shell = cairo.LinearGradient(0, 70, 0, 345)
+    shell.add_color_stop_rgba(0, *fg, 0.26)
+    shell.add_color_stop_rgba(0.55, *fg, 0.11)
+    shell.add_color_stop_rgba(1, *fg, 0.05)
+    cr.set_source(shell)
+    cr.fill_preserve()
+    cr.set_source_rgba(*fg, 0.70)
+    cr.set_line_width(2.0)
+    cr.stroke()
 
     # ---- analógicos: o centro acompanha o eixo; L3/R3 acendem ----
     for (cx, cy), ax, ay, press in ((LEFT_STICK, "lx", "ly", "l3"),
@@ -159,14 +180,25 @@ def draw(cr, width: int, height: int, state: dict, family: str,
         on = bool(state.get(key))
         _circle(cr, fx + ox, fy + oy, 15.5)
         paint(on, FACE_COLORS[key])
+        if not labels and state.get("xbox"):  # sem letra, a cor identifica
+            _circle(cr, fx + ox, fy + oy, 9)
+            cr.set_source_rgba(*FACE_COLORS[key], 0.90)
+            cr.fill()
         label(fx + ox, fy + oy, key.upper(), 15,
-              color=(1.0, 1.0, 1.0) if on else FACE_COLORS[key], alpha=1.0)
+              color=(0.02, 0.08, 0.04) if on else FACE_COLORS[key], alpha=1.0)
 
     # ---- Xbox, View e Menu ----
     on = bool(state.get("xbox"))
     _circle(cr, 260, 100, 19)
     paint(on, idle=0.20)
     label(260, 100, "Xbox", 11, **text_on(on))
+    if not labels:  # sem texto, o botão central ganha o "X"
+        cr.set_line_width(3.0)
+        cr.set_source_rgba(*((1.0, 1.0, 1.0) if on else fg), 0.95)
+        for side in (-1, 1):
+            cr.move_to(260 - 8 * side, 92)
+            cr.line_to(260 + 8 * side, 108)
+        cr.stroke()
 
     on = bool(state.get("back"))
     _circle(cr, 228, 142, 11)

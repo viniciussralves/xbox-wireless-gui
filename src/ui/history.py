@@ -1,7 +1,7 @@
 """Gráfico do histórico de bateria."""
 from __future__ import annotations
-import math
 
+import cairo
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -10,7 +10,8 @@ from gi.repository import Gtk, Adw, GLib, Gdk  # noqa: E402
 
 from backend import history
 from backend.i18n import _
-from ui.widgets import content_clamp, window_header
+from ui.widgets import (ACCENT, INK, content_clamp, use_gamer_style,
+                        window_header)
 
 
 class BatteryHistoryWindow(Adw.Window):
@@ -19,6 +20,7 @@ class BatteryHistoryWindow(Adw.Window):
     def __init__(self, parent: Gtk.Window, native_path: str, device: str):
         super().__init__(transient_for=parent,
                          title=_("Histórico de bateria"))
+        use_gamer_style(self)
         self.set_default_size(680, 500)
         self.native_path = native_path
         self.device = device
@@ -73,38 +75,38 @@ class BatteryHistoryWindow(Adw.Window):
             pass
 
     def _draw(self, _area, cr, w: int, h: int, _data):
-        try:
-            fg = _area.get_style_context().get_color()
-            FR, FG, FB = fg.red, fg.green, fg.blue
-        except Exception:  # noqa: BLE001
-            FR, FG, FB = 0.6, 0.6, 0.6
-        cr.set_source_rgba(FR, FG, FB, 0.35)
+        left, top, right, bottom = 44, 14, w - 14, h - 14
+        cr.set_font_size(11)
         cr.set_line_width(1.0)
-        x, y = 24, 16
-        bw, bh, br = max(10, w - 48), max(10, h - 48), 12
-        cr.new_path()
-        cr.move_to(x + br, y)
-        cr.line_to(x + bw - br, y)
-        cr.arc(x + bw - br, y + br, br, -math.pi / 2, 0)
-        cr.line_to(x + bw, y + bh - br)
-        cr.arc(x + bw - br, y + bh - br, br, 0, math.pi / 2)
-        cr.line_to(x + br, y + bh)
-        cr.arc(x + br, y + bh - br, br, math.pi / 2, math.pi)
-        cr.line_to(x, y + br)
-        cr.arc(x + br, y + br, br, math.pi, math.pi * 1.5)
-        cr.close_path()
-        cr.stroke()
+        for mark in (0, 25, 50, 75, 100):
+            y = bottom - (bottom - top) * mark / 100.0
+            cr.set_source_rgba(*INK, 0.14)
+            cr.move_to(left, y)
+            cr.line_to(right, y)
+            cr.stroke()
+            text = f"{mark}%"
+            cr.set_source_rgba(*INK, 0.70)
+            cr.move_to(left - 8 - cr.text_extents(text).x_advance, y + 4)
+            cr.show_text(text)
         if not self.rows:
             return
         vals = [max(0.0, min(100.0, r["value"])) for r in self.rows]
-        n = len(vals)
-        cr.set_line_width(2.2)
-        cr.set_source_rgb(0.19, 0.82, 0.35)
-        for i, v in enumerate(vals):
-            x = 24 + (w - 48) * (i / max(1, n - 1))
-            y = h - 24 - (h - 48) * (v / 100.0)
-            if i == 0:
-                cr.move_to(x, y)
-            else:
-                cr.line_to(x, y)
+        points = [(left + (right - left) * i / max(1, len(vals) - 1),
+                   bottom - (bottom - top) * v / 100.0)
+                  for i, v in enumerate(vals)]
+        # área sob a linha, esmaecendo até a base
+        cr.move_to(points[0][0], bottom)
+        for x, y in points:
+            cr.line_to(x, y)
+        cr.line_to(points[-1][0], bottom)
+        cr.close_path()
+        fade = cairo.LinearGradient(0, top, 0, bottom)
+        fade.add_color_stop_rgba(0, *ACCENT, 0.38)
+        fade.add_color_stop_rgba(1, *ACCENT, 0.02)
+        cr.set_source(fade)
+        cr.fill()
+        cr.set_line_width(2.4)
+        cr.set_source_rgb(*ACCENT)
+        for x, y in points:
+            cr.line_to(x, y)
         cr.stroke()

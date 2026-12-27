@@ -13,7 +13,8 @@ from backend import inputs, models, prefs
 from backend.i18n import _
 from backend.rumble import is_virtual_pad
 from ui import controller_art
-from ui.widgets import a11y_label, content_clamp, window_header
+from ui.widgets import (ACCENT, INK, a11y_label, content_clamp,
+                        use_gamer_style, window_header)
 
 
 class TesterWindow(Adw.Window):
@@ -21,7 +22,8 @@ class TesterWindow(Adw.Window):
 
     def __init__(self, parent: Gtk.Window, initial_path: str | None = None):
         super().__init__(transient_for=parent, title=_("Testar controle"))
-        self.set_default_size(680, 680)
+        use_gamer_style(self)
+        self.set_default_size(720, 760)
         self.set_size_request(360, 360)
         self._dev = None
         self._limits: dict[int, tuple[int, int]] = {}
@@ -69,10 +71,10 @@ class TesterWindow(Adw.Window):
             [_("Use o testador para conferir botões, gatilhos e analógicos")])
 
         self.status_label = Gtk.Label(label=_("Nenhum botão pressionado"))
-        self.status_label.add_css_class("dim")
+        self.status_label.add_css_class("notification-title")
         self.status_label.set_wrap(True)
         self.axis_label = Gtk.Label(label="LX 0.00  LY 0.00  •  RX 0.00  RY 0.00  •  LT 0%  RT 0%")
-        self.axis_label.add_css_class("dim")
+        self.axis_label.add_css_class("readout")
         self.axis_label.set_wrap(True)
 
         settings_group = Adw.PreferencesGroup(title=_("Ajuste"))
@@ -95,11 +97,12 @@ class TesterWindow(Adw.Window):
         content.append(self.dropdown)
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         panel.add_css_class("panel")
+        panel.add_css_class("stage")
         panel.append(self.area)
         panel.append(self.status_label)
         panel.append(self.axis_label)
         self.raw_label = Gtk.Label(label=_("os últimos eventos aparecem aqui"))
-        self.raw_label.add_css_class("dim")
+        self.raw_label.add_css_class("readout")
         self.raw_label.set_wrap(True)
         self.raw_label.set_selectable(True)
         panel.append(self.raw_label)
@@ -362,17 +365,5 @@ class TesterWindow(Adw.Window):
             pass
 
     def _draw(self, _area, cr, w: int, h: int, _data):
-        # cores do tema (funciona no claro e no escuro) e de destaque
-        try:
-            color = _area.get_style_context().get_color()
-            fg = (color.red, color.green, color.blue)
-        except Exception:  # noqa: BLE001
-            fg = (0.55, 0.55, 0.57)
-        accent = (0.19, 0.82, 0.35)
-        try:  # libadwaita 1.6+
-            rgba = Adw.StyleManager.get_default().get_accent_color_rgba()
-            accent = (rgba.red, rgba.green, rgba.blue)
-        except AttributeError:
-            pass
         controller_art.draw(cr, w, h, self._state,
-                            getattr(self, "_family", "one"), fg, accent)
+                            getattr(self, "_family", "one"), INK, ACCENT)

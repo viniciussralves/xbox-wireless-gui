@@ -57,7 +57,7 @@ python3 src/main.py --verbose --status
 - **Bluetooth**: lista controles Xbox pareados no BlueZ e conecta/confia.
 - **Diagnóstico copiável**: kernel, distro, módulo xone/versão, Secure Boot, dongle, clientes ativos, firmware, udev/grupo, evdev, UPower e áudio.
 - **Notificações** de conexão/desconexão e bateria baixa.
-- **Dashboard em abas**: Início, Controles, Áudio e Ajustes, com nomes simples e foco em cada tarefa.
+- **Painel no estilo console**: tema escuro com verde Xbox, menu lateral (Início, Controles, Áudio e Ajustes) e o controle desenhado conforme a conexão.
 - **Barra de notificação detalhada** com título, descrição, ação e fechamento para conexão, pareamento, firmware, permissões e bateria.
 - **CLI** para Waybar/scripts e **wakeup** do PC pelo controle.
 - **Atualização orientada a eventos**: Gio.FileMonitor em `/dev/input`/LEDs + sinais do UPower, com polling como fallback.
