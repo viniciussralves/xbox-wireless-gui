@@ -72,6 +72,11 @@
     <display_length compare="ge">360</display_length>
   </requires>
   <releases>
+    <release version="0.4.2" date="2026-12-27">
+      <description>
+        <p>Interface com visual gamer: tema escuro com verde Xbox, menu lateral e painel com o controle, que acende ao conectar. As explicações agora aparecem ao passar o mouse.</p>
+      </description>
+    </release>
     <release version="0.4.1" date="2026-12-27">
       <description>
         <p>Correção do teste de vibração, que não vibrava o controle.</p>

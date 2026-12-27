@@ -13,7 +13,8 @@ from backend import inputs, models, prefs
 from backend.i18n import _
 from backend.rumble import is_virtual_pad
 from ui import controller_art
-from ui.widgets import a11y_label, content_clamp, window_header
+from ui.widgets import (ACCENT, INK, a11y_label, content_clamp, explain,
+                        info_mark, use_gamer_style, window_header)
 
 
 class TesterWindow(Adw.Window):
@@ -21,7 +22,8 @@ class TesterWindow(Adw.Window):
 
     def __init__(self, parent: Gtk.Window, initial_path: str | None = None):
         super().__init__(transient_for=parent, title=_("Testar controle"))
-        self.set_default_size(680, 680)
+        use_gamer_style(self)
+        self.set_default_size(720, 760)
         self.set_size_request(360, 360)
         self._dev = None
         self._limits: dict[int, tuple[int, int]] = {}
@@ -32,8 +34,7 @@ class TesterWindow(Adw.Window):
         self._family = "one"
         self._prefs = prefs.get_prefs()
 
-        header = window_header(_("Testar controle"),
-                               _("aperte os botões do controle"))
+        header = window_header(_("Testar controle"))
         self.window_title = header.get_title_widget()
         reload_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
         reload_btn.add_css_class("btn-icon")
@@ -69,10 +70,10 @@ class TesterWindow(Adw.Window):
             [_("Use o testador para conferir botões, gatilhos e analógicos")])
 
         self.status_label = Gtk.Label(label=_("Nenhum botão pressionado"))
-        self.status_label.add_css_class("dim")
+        self.status_label.add_css_class("notification-title")
         self.status_label.set_wrap(True)
         self.axis_label = Gtk.Label(label="LX 0.00  LY 0.00  •  RX 0.00  RY 0.00  •  LT 0%  RT 0%")
-        self.axis_label.add_css_class("dim")
+        self.axis_label.add_css_class("readout")
         self.axis_label.set_wrap(True)
 
         settings_group = Adw.PreferencesGroup(title=_("Ajuste"))
@@ -85,21 +86,28 @@ class TesterWindow(Adw.Window):
         self.dz_scale.set_valign(Gtk.Align.CENTER)
         self.dz_scale.set_tooltip_text(_("Ignora tremores pequenos dos analógicos"))
         self.dz_scale.connect("value-changed", self._on_deadzone)
-        dz_row = Adw.ActionRow(title=_("Zona morta"),
-                               subtitle=_("vale só para o desenho do testador"))
+        dz_row = Adw.ActionRow(title=_("Zona morta"))
+        explain(dz_row, _("vale só para o desenho do testador"))
         dz_row.add_suffix(self.dz_scale)
         dz_row.set_activatable(False)
         settings_group.add(dz_row)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        content.append(self.dropdown)
+        # a dica só interessa quando há mais de um dispositivo para escolher
+        self.device_box = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        self.device_box.append(self.dropdown)
+        self.device_box.append(info_mark(_("Dica: o dispositivo virtual “X-Box 360 pad” espelha o real — teste no “Microsoft Xbox Controller”.")))
+        content.append(self.device_box)
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         panel.add_css_class("panel")
+        panel.add_css_class("stage")
         panel.append(self.area)
         panel.append(self.status_label)
         panel.append(self.axis_label)
-        self.raw_label = Gtk.Label(label=_("os últimos eventos aparecem aqui"))
-        self.raw_label.add_css_class("dim")
+        panel.set_tooltip_text(_("aperte os botões do controle"))
+        self.raw_label = Gtk.Label()
+        self.raw_label.set_tooltip_text(_("os últimos eventos aparecem aqui"))
+        self.raw_label.add_css_class("readout")
         self.raw_label.set_wrap(True)
         self.raw_label.set_selectable(True)
         panel.append(self.raw_label)
@@ -112,8 +120,8 @@ class TesterWindow(Adw.Window):
             for _attr in dir(_ec):
                 if _attr.startswith(("BTN_", "ABS_HAT")):
                     _rev.setdefault(getattr(_ec, _attr), _attr)
-            map_exp = Adw.ExpanderRow(title=_("Mapeamento"),
-                                      subtitle=_("código do sistema → botão do desenho"))
+            map_exp = Adw.ExpanderRow(title=_("Mapeamento"))
+            explain(map_exp, _("código do sistema → botão do desenho"))
             for _code, _name in sorted(inputs.key_map().items(),
                                        key=lambda kv: kv[1]):
                 _row = Adw.ActionRow(title=_name.upper(),
@@ -125,10 +133,6 @@ class TesterWindow(Adw.Window):
             content.append(map_group)
         except ImportError:
             pass
-        hint = Gtk.Label(label=_("Dica: o dispositivo virtual “X-Box 360 pad” espelha o real — teste no “Microsoft Xbox Controller”."))
-        hint.add_css_class("dim")
-        hint.set_wrap(True)
-        content.append(hint)
 
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body.append(header)
@@ -160,7 +164,7 @@ class TesterWindow(Adw.Window):
                         break
             if self._devices:
                 self.dropdown.set_selected(idx)
-            self.dropdown.set_visible(len(self._devices) > 1)
+            self.device_box.set_visible(len(self._devices) > 1)
         finally:
             self._loading_devices = False
         # abertura única e explícita (set_selected acima foi ignorado de propósito)
@@ -362,17 +366,5 @@ class TesterWindow(Adw.Window):
             pass
 
     def _draw(self, _area, cr, w: int, h: int, _data):
-        # cores do tema (funciona no claro e no escuro) e de destaque
-        try:
-            color = _area.get_style_context().get_color()
-            fg = (color.red, color.green, color.blue)
-        except Exception:  # noqa: BLE001
-            fg = (0.55, 0.55, 0.57)
-        accent = (0.19, 0.82, 0.35)
-        try:  # libadwaita 1.6+
-            rgba = Adw.StyleManager.get_default().get_accent_color_rgba()
-            accent = (rgba.red, rgba.green, rgba.blue)
-        except AttributeError:
-            pass
         controller_art.draw(cr, w, h, self._state,
-                            getattr(self, "_family", "one"), fg, accent)
+                            getattr(self, "_family", "one"), INK, ACCENT)

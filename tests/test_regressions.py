@@ -306,6 +306,64 @@ class TestWindowRegressions(unittest.TestCase):
             minimum = page.measure(main.Gtk.Orientation.HORIZONTAL, -1)[0]
             self.assertLessEqual(minimum, 360, name)
 
+    def test_explanations_live_in_tooltips(self):
+        w = self._win()
+        w.on_refresh()
+        self.assertEqual(w.pair_switch.get_subtitle() or "", "")
+        self.assertIn("visível", w.pair_switch.get_tooltip_text())
+        self.assertFalse(w.hero_subtitle.get_visible())
+        self.assertIn("conectado", w.hero_mark.get_tooltip_text())
+        w.empty_status.set_description("como fazer")
+        self.assertFalse(w.empty_status._description.get_visible())
+        self.assertEqual(w.empty_status._mark.get_tooltip_text(), "como fazer")
+
+    def test_problems_stay_written_on_screen(self):
+        self._std_xone(n=0)
+        self.rumble.find_gamepads.return_value = []
+        self.xone.active_clients.return_value = {"count": 1}
+        w = self._win()
+        w.on_refresh()
+        self.assertTrue(w.hero_subtitle.get_visible())
+        self.assertFalse(w.hero_mark.get_visible())
+        self.assertTrue(w.empty_status._description.get_visible())
+
+    def test_side_menu_and_pages_stay_in_sync(self):
+        w = self._win()
+        w.nav_rail.buttons["audio"].set_active(True)
+        self.assertEqual(w.tab_stack.get_visible_child_name(), "audio")
+        w.tab_stack.set_visible_child_name("settings")
+        self.assertTrue(w.nav_rail.buttons["settings"].get_active())
+        self.assertFalse(w.nav_rail.buttons["audio"].get_active())
+
+    def test_hero_button_follows_the_situation(self):
+        w = self._win()
+        w.on_refresh()
+        self.assertTrue(w.hero_art.lit)
+        with mock.patch.object(w, "open_tester") as tester:
+            w.hero_btn.emit("clicked")
+        tester.assert_called_once_with(w.cards[0].pad_path)
+
+        self._std_xone(n=0)
+        self.rumble.find_gamepads.return_value = []
+        w.on_refresh()
+        self.assertFalse(w.hero_art.lit)
+        self.assertTrue(w.hero_btn.get_visible())
+        with mock.patch.object(w, "on_pair") as pair:
+            w.hero_btn.emit("clicked")
+        pair.assert_called_once_with()
+
+        self.xone.get_pairing.return_value = True
+        w.on_refresh()
+        self.assertTrue(w.hero.has_css_class("pairing"))
+        self.assertFalse(w.hero_btn.get_visible())
+
+        self._std_xone(n=0, name="none")
+        self.rumble.find_gamepads.return_value = []
+        w.on_refresh()
+        self.assertFalse(w.hero.has_css_class("pairing"))
+        self.assertTrue(w.hero.has_css_class("offline"))
+        self.assertFalse(w.hero_btn.get_visible())
+
     def test_estimated_battery_is_not_shown_as_percentage(self):
         self.battery.list_batteries.return_value = [
             {**fixtures.bat(), "is_reliable": False}]

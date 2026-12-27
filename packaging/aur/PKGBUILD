@@ -1,6 +1,6 @@
 # Maintainer: theone <viniciussralves92@gmail.com>
 pkgname=xbox-wireless-gui
-pkgver=0.4.1
+pkgver=0.4.2
 pkgrel=1
 pkgdesc="GTK4 interface for the Xbox Wireless Adapter (xone/xow)"
 arch=('any')

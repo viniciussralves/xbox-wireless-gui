@@ -24,8 +24,10 @@ from backend import __version__ as APP_VERSION
 from backend.i18n import _
 from ui.history import BatteryHistoryWindow
 from ui.tester import TesterWindow
-from ui.widgets import (CSS, EmptyState, NotificationBar, a11y_label,
-                        content_clamp, window_header)
+from ui.widgets import (CSS, ControllerArt, EmptyState, NavRail,
+                        NotificationBar, a11y_label, content_clamp, explain,
+                        info_mark, set_mark_text, use_gamer_style,
+                        window_header)
 
 APP_ID = "com.github.xbox-wireless-gui"
 LOG = log.get_logger("main")
@@ -91,6 +93,14 @@ def model_name(pad: dict | None) -> str:
     return models.identify(pad.get("vendor"), pad.get("product"))[0]
 
 
+def model_family(pad: dict | None) -> str:
+    """Qual desenho usar: "one" ou "series"."""
+    if not pad:
+        return "one"
+    return models.identify(pad.get("vendor"), pad.get("product"),
+                           pad.get("keys"))[1]
+
+
 def power_index(led_id: str | None) -> int | None:
     """Extrai o índice do cliente xone de 'gip0.1:white:status' -> 1."""
     base = (led_id or "").split(":")[0]
@@ -132,7 +142,7 @@ class ControllerCard(Adw.ExpanderRow):
                  window: "MainWindow", pad_path: str | None = None,
                  led_info: dict | None = None, serial: str | None = None,
                  connection: str | None = None,
-                 custom_name: str | None = None):
+                 custom_name: str | None = None, family: str = "one"):
         super().__init__(title=custom_name or title, subtitle=subtitle)
         self._win = window
         self.led_id = led_id
@@ -140,7 +150,13 @@ class ControllerCard(Adw.ExpanderRow):
         self.serial = (serial or "").strip()
         self.connection = connection or connection_kind(pad_path, led_id)
         self.power_index = power_index(led_id)
-        self.add_prefix(Gtk.Image.new_from_icon_name("input-gaming-symbolic"))
+        self.family = family
+        art = ControllerArt(64, 46)
+        art.set_state(True, family)
+        art.set_valign(Gtk.Align.CENTER)
+        art.set_margin_top(10)
+        art.set_margin_bottom(10)
+        self.add_prefix(art)
         self.bat_chip = Gtk.Label(label="—")
         self.bat_chip.add_css_class("battery-chip")
         self.bat_chip.set_valign(Gtk.Align.CENTER)
@@ -228,8 +244,8 @@ class ControllerCard(Adw.ExpanderRow):
         # --- energia: desligar o controle pelo sysfs do xone ---
         if self.power_index is not None:
             off_row = self._row(_("Desligar controle"),
-                                "system-shutdown-symbolic",
-                                _("para religar, aperte o botão Xbox"))
+                                "system-shutdown-symbolic")
+            explain(off_row, _("para religar, aperte o botão Xbox"))
             off_row.add_suffix(self._action_button(
                 _("Desligar"), "system-shutdown-symbolic", self._on_poweroff,
                 "destructive-action"))
@@ -326,8 +342,8 @@ class ControllerCard(Adw.ExpanderRow):
         parts = [state, _("nível {lvl}").format(lvl=lvl)] if lvl and lvl != "—" else [state]
         if detail and detail != state:
             parts.append(detail)
-        if not reliable:
-            parts.append(_("estimativa pelo nível"))
+        self.bat_row.set_tooltip_text(
+            None if reliable else _("estimativa pelo nível"))
         sub = " • ".join(s for s in parts if s)
         self.bat_row.set_subtitle(sub or _("sem dados ainda"))
 
@@ -448,7 +464,8 @@ class ControllerCard(Adw.ExpanderRow):
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application):
         super().__init__(application=app, title="Xbox Wireless GUI")
-        self.set_default_size(760, 720)
+        self.set_default_size(960, 720)
+        use_gamer_style(self)
         self._prefs = prefs.get_prefs()
         self._dongles: list[str] = []
         self._pair_since: float | None = None
@@ -539,8 +556,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.dongle_row.set_visible(False)
         g_ad.add(self.dongle_row)
 
-        self.pair_switch = Adw.SwitchRow(title=_("Parear controle"),
-                                         subtitle=_("deixe o adaptador visível para novos controles"))
+        self.pair_switch = Adw.SwitchRow(title=_("Parear controle"))
+        explain(self.pair_switch, _("deixe o adaptador visível para novos controles"))
         self.pair_switch.connect("notify::active", self._on_pair_switch)
         g_ad.add(self.pair_switch)
 
@@ -572,16 +589,17 @@ class MainWindow(Adw.ApplicationWindow):
         self.clients_row.add_suffix(off_all)
 
         self.wakeup_switch = Adw.SwitchRow(
-            title=_("Acordar o PC"),
-            subtitle=_("o adaptador pode tirar o computador da suspensão"))
+            title=_("Acordar o PC"))
+        explain(self.wakeup_switch, _("o adaptador pode tirar o computador da suspensão"))
         self.wakeup_switch.connect("notify::active", self._on_wakeup_switch)
         g_ad.add(self.wakeup_switch)
         home_page.add(g_ad)
 
         # Grupo controles
         self.g_ctrl = Adw.PreferencesGroup(
-            title=_("Seus controles"),
-            description=_("Conectados ao adaptador • expanda para ajustes"))
+            title=_("Seus controles"))
+        self.g_ctrl.set_header_suffix(info_mark(
+            _("Conectados ao adaptador • expanda para ajustes")))
         self.empty_status = EmptyState("input-gaming-symbolic")
         self._refresh_empty_state(0)
         self.empty_btn = Gtk.Button(label=_("Conectar um controle"))
@@ -608,8 +626,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Grupo áudio/headset (xone expõe ALSA; xow geralmente não)
         self.g_audio = Adw.PreferencesGroup(
-            title=_("Áudio"),
-            description=_("Headset e roteamento via PipeWire/PulseAudio"))
+            title=_("Áudio"))
+        self.g_audio.set_header_suffix(info_mark(
+            _("Headset e roteamento via PipeWire/PulseAudio")))
         self.audio_status_row = Adw.ActionRow(
             title=_("Áudio do Xbox"), subtitle=_("verificando…"))
         audio_refresh = Gtk.Button(label=_("Atualizar"))
@@ -625,11 +644,12 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Grupo Bluetooth (xpadneo/BlueZ)
         self.g_bt = Adw.PreferencesGroup(
-            title=_("Bluetooth"),
-            description=_("Controles Xbox pareados via BlueZ (xpadneo)"))
+            title=_("Bluetooth"))
+        self.g_bt.set_header_suffix(info_mark(
+            _("Controles Xbox pareados via BlueZ (xpadneo)")))
         self.bt_row = Adw.ActionRow(
-            title=_("Controles pareados"),
-            subtitle=_("lista os controles já pareados"))
+            title=_("Controles pareados"))
+        explain(self.bt_row, _("lista os controles já pareados"))
         bt_btn = Gtk.Button(label=_("Buscar"))
         bt_btn.add_css_class("btn-std")
         bt_btn.set_valign(Gtk.Align.CENTER)
@@ -672,11 +692,12 @@ class MainWindow(Adw.ApplicationWindow):
             Gtk.Orientation.HORIZONTAL, 100, 2000, 50)
         self.rumble_dur.set_value(self._prefs.get_int("rumble-duration"))
         self.rumble_dur.set_draw_value(True)
+        self.rumble_dur.set_format_value_func(lambda _s, v: f"{v:.0f} ms")
         self.rumble_dur.set_size_request(140, -1)
         self.rumble_dur.set_valign(Gtk.Align.CENTER)
         self.rumble_dur.connect("value-changed", self._on_rumble_dur)
-        dur_row = Adw.ActionRow(title=_("Duração"),
-                                subtitle=_("em milissegundos"))
+        dur_row = Adw.ActionRow(title=_("Duração"))
+        explain(dur_row, _("em milissegundos"))
         dur_row.add_suffix(self.rumble_dur)
         dur_row.set_activatable(False)
         g_vib.add(dur_row)
@@ -685,11 +706,12 @@ class MainWindow(Adw.ApplicationWindow):
             Gtk.Orientation.HORIZONTAL, 0, 100, 5)
         self.rumble_int.set_value(self._prefs.get_int("rumble-strong"))
         self.rumble_int.set_draw_value(True)
+        self.rumble_int.set_format_value_func(lambda _s, v: f"{v:.0f}%")
         self.rumble_int.set_size_request(140, -1)
         self.rumble_int.set_valign(Gtk.Align.CENTER)
         self.rumble_int.connect("value-changed", self._on_rumble_int)
-        int_row = Adw.ActionRow(title=_("Força"),
-                                subtitle=_("ajusta os dois motores"))
+        int_row = Adw.ActionRow(title=_("Força"))
+        explain(int_row, _("ajusta os dois motores"))
         int_row.add_suffix(self.rumble_int)
         int_row.set_activatable(False)
         g_vib.add(int_row)
@@ -698,11 +720,12 @@ class MainWindow(Adw.ApplicationWindow):
             Gtk.Orientation.HORIZONTAL, 0, 100, 5)
         self.rumble_weak.set_value(self._prefs.get_int("rumble-weak"))
         self.rumble_weak.set_draw_value(True)
+        self.rumble_weak.set_format_value_func(lambda _s, v: f"{v:.0f}%")
         self.rumble_weak.set_size_request(140, -1)
         self.rumble_weak.set_valign(Gtk.Align.CENTER)
         self.rumble_weak.connect("value-changed", self._on_rumble_weak)
-        weak_row = Adw.ActionRow(title=_("Motor fraco"),
-                                 subtitle=_("ajuste separado"))
+        weak_row = Adw.ActionRow(title=_("Motor fraco"))
+        explain(weak_row, _("ajuste separado"))
         weak_row.add_suffix(self.rumble_weak)
         weak_row.set_activatable(False)
         g_vib.add(weak_row)
@@ -729,8 +752,8 @@ class MainWindow(Adw.ApplicationWindow):
         vib_all.add_css_class("btn-std")
         vib_all.set_valign(Gtk.Align.CENTER)
         vib_all.connect("clicked", self._on_vibrate_all)
-        vib_row = Adw.ActionRow(title=_("Testar"),
-                                subtitle=_("vibra todos os controles"))
+        vib_row = Adw.ActionRow(title=_("Testar"))
+        explain(vib_row, _("vibra todos os controles"))
         vib_row.add_suffix(vib_all)
         vib_row.set_activatable(False)
         g_vib.add(vib_row)
@@ -755,8 +778,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Remapeamento via input-remapper (não reimplementamos uinput)
         self.remap_row = Adw.ActionRow(
-            title=_("Remapear botões"),
-            subtitle=remap.hint())
+            title=_("Remapear botões"))
+        explain(self.remap_row, remap.hint())
         remap_btn = Gtk.Button(label=_("Abrir"))
         remap_btn.add_css_class("btn-std")
         remap_btn.set_valign(Gtk.Align.CENTER)
@@ -785,14 +808,15 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Preferências de comportamento
         self.notify_switch = Adw.SwitchRow(
-            title=_("Notificações"), subtitle=_("conexão, desconexão e bateria baixa"))
+            title=_("Notificações"))
+        explain(self.notify_switch, _("conexão, desconexão e bateria baixa"))
         self.notify_switch.set_active(self._prefs.get_bool("notifications"))
         self.notify_switch.connect("notify::active", self._on_notifications)
         g_notify.add(self.notify_switch)
 
         self.updates_switch = Adw.SwitchRow(
-            title=_("Atualizações automáticas"),
-            subtitle=_("consulta releases no GitHub ao abrir"))
+            title=_("Atualizações automáticas"))
+        explain(self.updates_switch, _("consulta releases no GitHub ao abrir"))
         self.updates_switch.set_active(self._prefs.get_bool("check-updates"))
         self.updates_switch.connect("notify::active", self._on_check_updates_pref)
         g_auto.add(self.updates_switch)
@@ -804,8 +828,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.pair_auto.set_selected(self._pair_auto_index())
         self.pair_auto.connect("notify::selected", self._on_pair_auto)
         self.pair_auto_row = Adw.ActionRow(
-            title=_("Desligar pareamento"),
-            subtitle=_("evita deixar o adaptador visível para sempre"))
+            title=_("Desligar pareamento"))
+        explain(self.pair_auto_row, _("evita deixar o adaptador visível para sempre"))
         self.pair_auto_row.add_suffix(self.pair_auto)
         self.pair_auto_row.set_activatable(False)
         g_auto.add(self.pair_auto_row)
@@ -815,9 +839,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.refresh_spin.set_valign(Gtk.Align.CENTER)
         self.refresh_spin.connect("value-changed", self._on_refresh_interval)
         self.refresh_row = Adw.ActionRow(
-            title=_("Atualizar a cada"),
-            subtitle=_("segundos entre atualizações automáticas"))
+            title=_("Atualizar a cada"))
+        explain(self.refresh_row, _("segundos entre atualizações automáticas"))
         self.refresh_row.add_suffix(self.refresh_spin)
+        self.refresh_row.add_suffix(self._unit("s"))
         self.refresh_row.set_activatable(False)
         g_auto.add(self.refresh_row)
 
@@ -826,9 +851,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.low_bat_spin.set_valign(Gtk.Align.CENTER)
         self.low_bat_spin.connect("value-changed", self._on_low_battery)
         self.low_bat_row = Adw.ActionRow(
-            title=_("Aviso de bateria"),
-            subtitle=_("percentual para notificar (quando confiável)"))
+            title=_("Aviso de bateria"))
+        explain(self.low_bat_row, _("percentual para notificar (quando confiável)"))
         self.low_bat_row.add_suffix(self.low_bat_spin)
+        self.low_bat_row.add_suffix(self._unit("%"))
         self.low_bat_row.set_activatable(False)
         g_notify.add(self.low_bat_row)
 
@@ -837,7 +863,8 @@ class MainWindow(Adw.ApplicationWindow):
         reset_btn.set_valign(Gtk.Align.CENTER)
         reset_btn.connect("clicked", self._on_reset_prefs)
         self.reset_row = Adw.ActionRow(
-            title=_("Padrões"), subtitle=_("voltar aos valores padrão"))
+            title=_("Padrões"))
+        explain(self.reset_row, _("voltar aos valores padrão"))
         self.reset_row.add_suffix(reset_btn)
         self.reset_row.set_activatable(False)
         g_sys.add(self.reset_row)
@@ -855,22 +882,25 @@ class MainWindow(Adw.ApplicationWindow):
         stack.add_titled_with_icon(settings_page, "settings", _("Ajustes"),
                                    "preferences-system-symbolic")
         self.tab_stack = stack
-        switcher = Adw.ViewSwitcher()
-        switcher.set_stack(stack)
-        switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
-        header.set_title_widget(switcher)
+        header.set_title_widget(self.window_title)
+        self.nav_rail = NavRail(stack)
         bottom_bar = Adw.ViewSwitcherBar()
         bottom_bar.set_stack(stack)
 
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body.append(header)
         body.append(self.banner)
-        body.append(stack)
+        stack.set_hexpand(True)
+        middle = Gtk.Box()
+        middle.append(self.nav_rail)
+        middle.append(stack)
+        body.append(middle)
         body.append(bottom_bar)
 
         narrow = Adw.Breakpoint.new(
             Adw.BreakpointCondition.parse("max-width: 680sp"))
-        narrow.add_setter(header, "title-widget", self.window_title)
+        narrow.add_setter(self.nav_rail, "visible", False)
+        narrow.add_setter(self.hero_art, "visible", False)
         narrow.add_setter(bottom_bar, "reveal", True)
         self.add_breakpoint(narrow)
         self.set_size_request(360, 360)
@@ -892,50 +922,86 @@ class MainWindow(Adw.ApplicationWindow):
             self._update_check_id = GLib.timeout_add_seconds(3, self._auto_update_check)
         self.connect("close-request", self._on_window_close)
 
-    def _stat_card(self, label: str):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    @staticmethod
+    def _unit(text: str) -> Gtk.Label:
+        label = Gtk.Label(label=text, width_chars=2, xalign=0)
+        label.add_css_class("unit")
+        return label
+
+    def _stat_card(self, label: str, icon: str):
+        box = Gtk.Box(spacing=12)
         box.add_css_class("stat-card")
-        value = Gtk.Label(label="—")
+        image = Gtk.Image.new_from_icon_name(icon)
+        image.set_pixel_size(24)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        value = Gtk.Label(label="—", xalign=0)
         value.add_css_class("stat-value")
-        value.set_halign(Gtk.Align.START)
-        cap = Gtk.Label(label=label)
-        cap.add_css_class("stat-label")
-        cap.set_halign(Gtk.Align.START)
-        cap.set_wrap(True)
-        box.append(value)
-        box.append(cap)
-        return box, value
+        caption = Gtk.Label(label=label, xalign=0)
+        caption.add_css_class("stat-label")
+        caption.set_wrap(True)
+        text.append(value)
+        text.append(caption)
+        box.append(image)
+        box.append(text)
+        return box, value, caption
 
     def _build_hero(self):
-        hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        hero.add_css_class("hero")
-
+        """Painel com a situação e o controle; os números vêm embaixo."""
         self.hero_title = Gtk.Label(label=_("Verificando…"), xalign=0)
         self.hero_title.add_css_class("hero-title")
         self.hero_title.set_wrap(True)
+        self.hero_title.set_max_width_chars(12)  # reserva espaço ao desenho
         self.hero_subtitle = Gtk.Label(xalign=0)
         self.hero_subtitle.add_css_class("hero-subtitle")
         self.hero_subtitle.set_wrap(True)
+        self.hero_subtitle.set_max_width_chars(28)
+        self.hero_btn = Gtk.Button()
+        self.hero_btn.add_css_class("btn-hero")
+        self.hero_btn.set_halign(Gtk.Align.START)
+        self.hero_btn.set_margin_top(12)
+        self.hero_btn.set_visible(False)
+        self.hero_btn.connect("clicked", self._on_hero_button)
+
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        text.set_hexpand(True)
+        text.set_valign(Gtk.Align.CENTER)
+        self.hero_mark = info_mark()
+        heading = Gtk.Box(spacing=10)
+        heading.append(self.hero_title)
+        heading.append(self.hero_mark)
+        text.append(heading)
+        text.append(self.hero_subtitle)
+        text.append(self.hero_btn)
+
+        self.hero_art = ControllerArt(290, 206)
+        self.hero_art.set_valign(Gtk.Align.CENTER)
+
+        self.hero = Gtk.Box(spacing=18)
+        self.hero.add_css_class("hero")
+        self.hero.append(text)
+        self.hero.append(self.hero_art)
 
         stats = Gtk.FlowBox()
+        stats.add_css_class("stats")
         stats.set_selection_mode(Gtk.SelectionMode.NONE)
         stats.set_max_children_per_line(3)
         stats.set_min_children_per_line(1)
-        stats.set_column_spacing(8)
-        stats.set_row_spacing(8)
+        stats.set_column_spacing(10)
+        stats.set_row_spacing(10)
         stats.set_homogeneous(True)
-        card, self.hero_ctrl_value = self._stat_card(_("Controles"))
-        stats.insert(card, -1)
-        card, self.hero_bat_value = self._stat_card(_("Bateria"))
-        self.hero_bat_caption = card.get_last_child()
-        stats.insert(card, -1)
-        card, self.hero_fw_value = self._stat_card(_("Firmware"))
-        stats.insert(card, -1)
+        ctrl, self.hero_ctrl_value, _cap = self._stat_card(
+            _("Controles"), "input-gaming-symbolic")
+        bat, self.hero_bat_value, self.hero_bat_caption = self._stat_card(
+            _("Bateria"), "battery-good-symbolic")
+        fw, self.hero_fw_value, _cap = self._stat_card(
+            _("Firmware"), "application-x-firmware-symbolic")
+        for card in (ctrl, bat, fw):
+            stats.insert(Gtk.FlowBoxChild(child=card, focusable=False), -1)
 
-        hero.append(self.hero_title)
-        hero.append(self.hero_subtitle)
-        hero.append(stats)
-        return hero
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.append(self.hero)
+        box.append(stats)
+        return box
 
     def _unbound_text(self, clients: int) -> str:
         """Explica o caso em que o adaptador vê um controle sem driver."""
@@ -996,6 +1062,41 @@ class MainWindow(Adw.ApplicationWindow):
             text = _("Conecte o Xbox Wireless Adapter para começar.")
         self.hero_title.set_text(title)
         self.hero_subtitle.set_text(text)
+        self._style_hero(info.name, state, pairing, count,
+                         unbound=info.name == "xone" and not count
+                         and clients > 0)
+
+    def _style_hero(self, driver: str, state: str, pairing: bool,
+                    count: int, unbound: bool):
+        """Luz do painel, desenho e botão acompanham a situação."""
+        ready = driver in ("xone", "xow") and state != "xow-stopped"
+        if pairing:
+            look = "pairing"
+        elif unbound or state in ("xow-stopped", "dongle-no-driver"):
+            look = "alert"
+        else:
+            look = "" if ready else "offline"
+        # problema fica escrito; explicação vai para o balão
+        self.hero_subtitle.set_visible(look == "alert")
+        self.hero_mark.set_visible(look != "alert")
+        set_mark_text(self.hero_mark, self.hero_subtitle.get_text())
+        for name in ("pairing", "alert", "offline"):
+            if name == look:
+                self.hero.add_css_class(name)
+            else:
+                self.hero.remove_css_class(name)
+        self.hero_art.set_state(
+            bool(count), self.cards[0].family if self.cards else "one")
+        self.hero_btn.set_label(
+            _("Testar controle") if count else _("Conectar um controle"))
+        self.hero_btn.set_visible(
+            bool(count) or (ready and not pairing and not unbound))
+
+    def _on_hero_button(self, _b):
+        if self.cards:
+            self.open_tester(self.cards[0].pad_path)
+        else:
+            self.on_pair()
 
     def _on_window_close(self, *_args):
         # descarta a coleta que ainda estiver em andamento
@@ -1290,8 +1391,9 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _show_text_window(self, title: str, text: str):
         win = Adw.Window(transient_for=self, title=title)
+        use_gamer_style(win)
         win.set_default_size(780, 620)
-        header = window_header(title, _("conteúdo copiável"))
+        header = window_header(title)
         copy_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
         copy_btn.add_css_class("btn-icon")
         copy_btn.set_tooltip_text(_("Copiar"))
@@ -1382,8 +1484,9 @@ class MainWindow(Adw.ApplicationWindow):
                                _("BlueZ / xpadneo"))
         page = Adw.PreferencesPage()
         group = Adw.PreferencesGroup(
-            title=_("Pareados no BlueZ"),
-            description=_("Selecione um controle para conectar"))
+            title=_("Pareados no BlueZ"))
+        group.set_header_suffix(info_mark(
+            _("Selecione um controle para conectar")))
         for d in devices:
             row = Adw.ActionRow(title=d["name"], subtitle=d["mac"])
             conn = Gtk.Button(label=_("Conectar"))
@@ -1965,7 +2068,7 @@ class MainWindow(Adw.ApplicationWindow):
             text = _("Ative o pareamento e segure o botão de parear, no topo "
                      "do controle, até o botão Xbox piscar rápido.")
         self.empty_status.set_title(title)
-        self.empty_status.set_description(text)
+        self.empty_status.set_description(text, problem=unbound)
         if hasattr(self, "empty_btn"):
             self.empty_btn.set_visible(not unbound)
 
@@ -2151,6 +2254,7 @@ class MainWindow(Adw.ApplicationWindow):
                                   m=led_mode_label(str(c.get("mode")))),
                               "led": c["id"],
                               "led_info": c,
+                              "family": model_family(pad),
                               "path": pad["path"] if pad else None,
                               "pad_name": pad["name"] if pad else None,
                               "serial": (pad.get("uniq") or "") if pad else ""})
@@ -2159,6 +2263,7 @@ class MainWindow(Adw.ApplicationWindow):
             for p in real_pads:
                 if p["path"] not in used_paths:
                     items.append({"title": p["name"], "sub": model_name(p),
+                                  "family": model_family(p),
                                   "led": None, "path": p["path"],
                                   "pad_name": p["name"],
                                   "serial": p.get("uniq") or ""})
@@ -2168,6 +2273,7 @@ class MainWindow(Adw.ApplicationWindow):
                 tag = _(" (virtual)") if is_virtual_pad(p.get("name")) else ""
                 items.append({"title": f"{p['name']}{tag}",
                               "sub": model_name(p),
+                              "family": model_family(p),
                               "led": None, "path": p["path"],
                               "pad_name": p["name"],
                               "serial": p.get("uniq") or ""})
@@ -2184,7 +2290,7 @@ class MainWindow(Adw.ApplicationWindow):
             card = ControllerCard(
                 it["title"], it["sub"], it["led"], self,
                 pad_path=it["path"], led_info=it.get("led_info"),
-                serial=serial, custom_name=custom,
+                serial=serial, custom_name=custom, family=it["family"],
                 connection=connection_kind(it["path"], it["led"]))
             if it["title"] in expanded:
                 card.set_expanded(expanded[it["title"]])
@@ -2263,8 +2369,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.g_bat.add(row)
             self.bat_rows.append(row)
         if not self.bat_rows:
-            row = Adw.ActionRow(title=_("Sem dados de bateria"),
-                                subtitle=_("o sistema não informou a bateria de nenhum controle"))
+            row = Adw.ActionRow(title=_("Sem dados de bateria"))
+            explain(row, _("o sistema não informou a bateria de nenhum controle"))
             row.set_activatable(False)
             self.g_bat.add(row)
             self.bat_rows.append(row)

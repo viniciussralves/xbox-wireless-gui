@@ -3,6 +3,18 @@
 Todas as mudanças relevantes deste projeto seguem um formato simples,
 inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.4.2] — 2026-12-27
+
+### Alterado
+- Interface redesenhada com visual gamer: tema escuro próprio com verde Xbox,
+  menu lateral e painel inicial com o controle, que acende ao conectar.
+- O painel inicial ganhou um botão direto para conectar ou testar o controle.
+- Os cartões mostram o modelo do controle; o testador ilumina os botões
+  apertados e o histórico de bateria tem escala.
+- As explicações saíram da tela e aparecem num balão ao passar o mouse; só
+  avisos de problema e informações de estado continuam escritos.
+- O app usa sempre o tema escuro, mesmo com o sistema no tema claro.
+
 ## [0.4.1] — 2026-12-27
 
 ### Corrigido
