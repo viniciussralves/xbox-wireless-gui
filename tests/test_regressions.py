@@ -188,6 +188,7 @@ class TestWindowRegressions(unittest.TestCase):
 
     def test_state_banner_does_not_return_after_dismiss(self):
         self._std_xone(name="nenhum", n=0)
+        self.det.detect.return_value.state = "dongle-no-driver"
         w = self._win()
         w.on_refresh()
         self.assertTrue(w.banner.get_revealed())
@@ -243,6 +244,44 @@ class TestWindowRegressions(unittest.TestCase):
             w.on_refresh()
         self.assertIn("reinicie", w.empty_status.get_description())
         self.assertFalse(w.empty_btn.get_visible())
+        # o resumo da aba Início não pode dizer o contrário
+        self.assertIn("sem driver", w.hero_title.get_text())
+        self.assertIn("reinicie", w.hero_subtitle.get_text())
+
+    def test_empty_state_is_actually_drawn(self):
+        # o texto certo não basta: o Adw.StatusPage encolhia até sumir
+        self._std_xone(n=0)
+        self.rumble.find_gamepads.return_value = []
+        w = self._win()
+        w.on_refresh()
+        w.tab_stack.set_visible_child_name("controls")
+        w.present()
+        fixtures.pump(0.5)
+        natural = w.empty_status.measure(main.Gtk.Orientation.VERTICAL, -1)[1]
+        self.assertGreater(natural, 80)
+        self.assertGreaterEqual(w.empty_status.get_height(), natural - 1)
+
+    def test_window_fits_360_pixels(self):
+        with mock.patch.object(main, "audio") as fake:
+            fake.status.return_value = {
+                "available": True, "cards": [],
+                "sinks": [{"name": "s", "volume": 50, "muted": False}],
+                "sources": []}
+            w = self._win()
+            w.on_refresh()
+            w._refresh_audio()
+        w.cards[0].set_expanded(True)
+        for name in ("home", "controls", "audio", "settings"):
+            page = w.tab_stack.get_child_by_name(name)
+            minimum = page.measure(main.Gtk.Orientation.HORIZONTAL, -1)[0]
+            self.assertLessEqual(minimum, 360, name)
+
+    def test_estimated_battery_is_not_shown_as_percentage(self):
+        self.battery.list_batteries.return_value = [
+            {**fixtures.bat(), "is_reliable": False}]
+        w = self._win()
+        w.on_refresh()
+        self.assertEqual(w.hero_bat_value.get_text(), "Alto")
 
     def test_async_refresh_applies_and_drops_stale_data(self):
         w = self._win()

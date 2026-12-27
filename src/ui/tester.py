@@ -56,7 +56,7 @@ class TesterWindow(Adw.Window):
 
         self.area = Gtk.DrawingArea()
         self.area.set_content_width(520)
-        self.area.set_content_height(360)
+        self.area.set_content_height(300)
         self.area.set_hexpand(True)
         self.area.set_vexpand(False)
         self.area.set_halign(Gtk.Align.CENTER)
@@ -77,10 +77,9 @@ class TesterWindow(Adw.Window):
         self.axis_label.add_css_class("dim")
         self.axis_label.set_wrap(True)
 
-        settings_group = Adw.PreferencesGroup(
-            title=_("Leitura"),
-            description=_("Escolha o controle e ajuste a zona morta"))
-        settings_group.add(dev_row)
+        device_group = Adw.PreferencesGroup()
+        device_group.add(dev_row)
+        settings_group = Adw.PreferencesGroup(title=_("Ajuste"))
         # zona morta dos analógicos (só afeta o testador)
         self.dz_scale = Gtk.Scale.new_with_range(
             Gtk.Orientation.HORIZONTAL, 0.0, 0.5, 0.01)
@@ -97,7 +96,7 @@ class TesterWindow(Adw.Window):
         settings_group.add(dz_row)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        content.append(settings_group)
+        content.append(device_group)
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         panel.add_css_class("panel")
         panel.append(self.area)
@@ -109,6 +108,7 @@ class TesterWindow(Adw.Window):
         self.raw_label.set_selectable(True)
         panel.append(self.raw_label)
         content.append(panel)
+        content.append(settings_group)
         # mapeamento evdev → botão (referência estática)
         try:
             from evdev import ecodes as _ec
@@ -446,17 +446,7 @@ class TesterWindow(Adw.Window):
         # ---- LB / View / Xbox / Menu / RB (padrão 44x32, simétricos) ----
         rbutton(60, 58, label="LB", active=s["lb"])
         rbutton(416, 58, label="RB", active=s["rb"])
-        # Xbox: retangular + X centralizado
-        cr.new_path()
-        cr.set_line_width(BOLD if s["xbox"] else THIN)
-        rrect(238, 58, BTN_W, BTN_H, BTN_R)
-        stroke(s["xbox"])
-        for x1, y1, x2, y2 in ((249, 66, 271, 82), (271, 66, 249, 82)):
-            cr.new_path()
-            cr.set_line_width(BOLD if s["xbox"] else THIN)
-            cr.move_to(x1, y1)
-            cr.line_to(x2, y2)
-            stroke(s["xbox"])
+        rbutton(238, 58, label="Xbox", active=s["xbox"])
         # View: retangular + dois quadradinhos
         cr.new_path()
         cr.set_line_width(BOLD if s["back"] else THIN)

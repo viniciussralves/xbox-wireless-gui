@@ -16,7 +16,7 @@ levelbar.warn block.filled { background: @warning_bg_color; }
 levelbar.crit block.filled { background: @error_bg_color; }
 .bat-pct { font-size: 14pt; font-weight: 800; }
 .dim { font-size: 10pt; opacity: .75; }
-.btn-std { min-width: 140px; min-height: 34px; border-radius: 9px; }
+.btn-std { min-width: 88px; min-height: 34px; border-radius: 9px; }
 .btn-icon { min-width: 34px; min-height: 34px; border-radius: 9px; }
 
 /* --- identidade visual / dashboard --- */
@@ -24,41 +24,19 @@ levelbar.crit block.filled { background: @error_bg_color; }
     background-image: linear-gradient(135deg, alpha(@accent_bg_color, 0.20),
                                       alpha(@accent_bg_color, 0.03));
     border: 1px solid alpha(@accent_bg_color, 0.28);
-    border-radius: 20px;
-    padding: 22px;
-}
-.hero-icon {
-    background: alpha(@accent_bg_color, 0.18);
     border-radius: 16px;
-    padding: 12px;
+    padding: 14px;
 }
-.hero-title { font-size: 22pt; font-weight: 800; }
-.hero-subtitle { font-size: 10.5pt; opacity: .78; }
-.status-pill {
-    border-radius: 999px;
-    padding: 5px 12px;
-    font-size: 9pt;
-    font-weight: 700;
-}
-.status-pill.neutral { background: alpha(@card_bg_color, 0.85); }
-.status-pill.ok { background: alpha(@success_bg_color, 0.20); color: @success_color; }
-.status-pill.warn { background: alpha(@warning_bg_color, 0.22); color: @warning_color; }
-.status-pill.err { background: alpha(@error_bg_color, 0.20); color: @error_color; }
+.hero-title { font-size: 15pt; font-weight: 800; }
+.hero-subtitle { font-size: 10pt; opacity: .80; }
 .stat-card {
     background: alpha(@card_bg_color, 0.80);
     border: 1px solid alpha(@borders, 0.55);
     border-radius: 12px;
-    padding: 10px 14px;
-    min-width: 120px;
+    padding: 8px 10px;
 }
-.stat-value { font-size: 16pt; font-weight: 800; }
+.stat-value { font-size: 14pt; font-weight: 800; }
 .stat-label { font-size: 9pt; opacity: .70; }
-.empty-card {
-    background: alpha(@card_bg_color, 0.55);
-    border: 1px dashed alpha(@borders, 0.85);
-    border-radius: 18px;
-    padding: 18px;
-}
 .battery-chip {
     border-radius: 999px;
     padding: 3px 9px;
@@ -68,7 +46,6 @@ levelbar.crit block.filled { background: @error_bg_color; }
 }
 .battery-chip.low { background: alpha(@warning_bg_color, 0.20); color: @warning_color; }
 .battery-chip.crit { background: alpha(@error_bg_color, 0.20); color: @error_color; }
-.quick-action { border-radius: 999px; padding: 8px 16px; font-weight: 700; }
 .notification-bar {
     margin: 10px 18px 0 18px;
     padding: 11px 14px;
@@ -94,7 +71,6 @@ levelbar.crit block.filled { background: @error_bg_color; }
 UI_FONT_CANVAS = 12      # todos os rótulos do desenho do controle
 WINDOW_MARGIN = 18       # respiro externo padrão de janelas e páginas
 WINDOW_SPACING = 12      # espaçamento vertical padrão
-CONTENT_WIDTH = 860      # largura máxima do conteúdo principal
 
 
 def window_header(title: str, subtitle: str = "") -> Adw.HeaderBar:
@@ -125,6 +101,41 @@ def a11y_label(widget, text: str):
         widget.update_property([Gtk.AccessibleProperty.LABEL], [text])
     except Exception:  # noqa: BLE001
         pass
+
+
+class EmptyState(Gtk.Box):
+    """Ícone, título e explicação para uma lista vazia.
+
+    O ``Adw.StatusPage`` tem rolagem própria e, dentro de um grupo de
+    preferências, encolhe até sumir.
+    """
+
+    def __init__(self, icon_name: str):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        icon = Gtk.Image.new_from_icon_name(icon_name)
+        icon.set_pixel_size(48)
+        icon.add_css_class("dim-label")
+        self._title = Gtk.Label()
+        self._title.add_css_class("title-4")
+        self._description = Gtk.Label()
+        for label in (self._title, self._description):
+            label.set_wrap(True)
+            label.set_justify(Gtk.Justification.CENTER)
+        self.append(icon)
+        self.append(self._title)
+        self.append(self._description)
+
+    def set_title(self, text: str):
+        self._title.set_text(text)
+
+    def get_title(self) -> str:
+        return self._title.get_text()
+
+    def set_description(self, text: str):
+        self._description.set_text(text)
+
+    def get_description(self) -> str:
+        return self._description.get_text()
 
 
 class NotificationBar(Gtk.Revealer):

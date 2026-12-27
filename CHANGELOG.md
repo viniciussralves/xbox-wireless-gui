@@ -24,6 +24,16 @@ inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Controle conectado sem driver de gamepad agora é explicado na tela.
 - `.mo` em inglês atualizado.
 
+### Interface
+- Abas no cabeçalho (embaixo em janelas estreitas); a janela funciona a partir
+  de 360 px e não tem mais rolagem dentro de rolagem.
+- O resumo ficou compacto e só na aba Início, sem repetir ações.
+- O estado vazio dos controles voltou a aparecer.
+- Bateria estimada é mostrada como nível, nunca como porcentagem.
+- Saída e microfone identificados, com volume e mudo rotulados.
+- Ajustes divididos em grupos; textos sem caminhos do sistema.
+- Testador mostra a leitura sem rolar e identifica o botão Xbox.
+
 ### Alterado
 - Diagnóstico oculta MAC, número de série e a pasta pessoal.
 - Helper privilegiado mais restrito (LED, wakeup e permissões).

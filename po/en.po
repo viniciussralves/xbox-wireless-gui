@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: xbox-wireless-gui 0.3.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 12:33-0300\n"
+"POT-Creation-Date: 2026-12-27 12:58-0300\n"
 "PO-Revision-Date: 2026-11-07 23:55-0300\n"
 "Last-Translator: theone <viniciussralves92@gmail.com>\n"
 "Language-Team: English\n"
@@ -131,13 +131,12 @@ msgid "Aplicar"
 msgstr "Apply"
 
 #: src/main.py
-msgid "Brilho do LED Xbox"
-msgstr "Xbox LED brightness"
+msgid "Brilho do LED"
+msgstr "LED brightness"
 
 #: src/main.py
-#, python-brace-format
-msgid "mode atual: {mode} • ajuste modo + brilho e clique em Aplicar"
-msgstr "current mode: {mode} • adjust mode + brightness and click Apply"
+msgid "Efeito"
+msgstr "Effect"
 
 #: src/main.py
 msgid "Desligar"
@@ -148,12 +147,12 @@ msgid "Desligar controle"
 msgstr "Power off controller"
 
 #: src/main.py
-msgid "envia poweroff ao dongle; religue com o botão Xbox"
-msgstr "sends poweroff to the dongle; turn it back on with the Xbox button"
+msgid "para religar, aperte o botão Xbox"
+msgstr "press the Xbox button to turn it back on"
 
 #: src/main.py
-msgid "Vibrar"
-msgstr "Vibrate"
+msgid "Ambos"
+msgstr "Both"
 
 #: src/main.py
 msgid "Forte"
@@ -164,32 +163,29 @@ msgid "Fraco"
 msgstr "Weak"
 
 #: src/main.py
-msgid "Vibração"
-msgstr "Vibration"
+msgid "Vibrar"
+msgstr "Vibrate"
 
 #: src/main.py
-msgid "testa os motores via evdev (ff-rumble)"
-msgstr "tests the motors via evdev (ff-rumble)"
+msgid "Abrir"
+msgstr "Open"
 
 #: src/main.py
 msgid "Testar botões"
 msgstr "Test buttons"
 
 #: src/main.py
-msgid "abre o desenho do controle ao vivo"
-msgstr "opens the live gamepad drawing"
-
-#: src/main.py
 msgid "Desconectar"
 msgstr "Disconnect"
 
 #: src/main.py
-msgid "desconecta este controle (pode parear de novo depois)"
-msgstr "disconnects this controller (you can pair it again later)"
-
-#: src/main.py
 msgid "sem dados"
 msgstr "no data"
+
+#: src/main.py
+#, python-brace-format
+msgid "Nível {lvl}"
+msgstr "Level {lvl}"
 
 #: src/main.py
 #, python-brace-format
@@ -226,10 +222,6 @@ msgid "LED: {l}"
 msgstr "LED: {l}"
 
 #: src/main.py
-msgid "Central de controle"
-msgstr "Control center"
-
-#: src/main.py
 msgid "Menu"
 msgstr "Menu"
 
@@ -248,10 +240,6 @@ msgstr "Refresh"
 #: src/main.py
 msgid "Conexão"
 msgstr "Connection"
-
-#: src/main.py
-msgid "Adaptador, pairing e energia em um só lugar"
-msgstr "Adapter, pairing and power in one place"
 
 #: src/main.py
 msgid "Detectando…"
@@ -290,16 +278,12 @@ msgid "Desligar todos"
 msgstr "Power off all"
 
 #: src/main.py
-msgid "desliga todos os clientes wireless do dongle"
-msgstr "powers off all wireless clients on the dongle"
-
-#: src/main.py
 msgid "Acordar o PC"
 msgstr "Wake the PC"
 
 #: src/main.py
-msgid "habilita wakeup no adaptador USB (xone)"
-msgstr "enables wakeup on the USB adapter (xone)"
+msgid "o adaptador pode tirar o computador da suspensão"
+msgstr "the adapter can wake the computer from suspend"
 
 #: src/main.py
 msgid "Seus controles"
@@ -308,22 +292,6 @@ msgstr "Your controllers"
 #: src/main.py
 msgid "Conectados ao adaptador • expanda para ajustes"
 msgstr "Connected to the adapter • expand for settings"
-
-#: src/main.py
-msgid "Nenhum controle conectado"
-msgstr "No controller connected"
-
-#: src/main.py
-msgid "Ative o pairing e segure o botão Xbox até piscar rápido."
-msgstr "Enable pairing and hold the Xbox button until it blinks fast."
-
-#: src/main.py
-msgid ""
-"1. Ative o pareamento\n"
-"2. Segure o botão Xbox até o LED piscar rápido"
-msgstr ""
-"1. Turn on pairing\n"
-"2. Hold the Xbox button until the LED blinks fast"
 
 #: src/main.py
 msgid "Conectar um controle"
@@ -354,12 +322,24 @@ msgid "Controles pareados"
 msgstr "Paired controllers"
 
 #: src/main.py
-msgid "procure controles já pareados ou escaneie"
-msgstr "find already paired controllers or scan"
+msgid "lista os controles já pareados"
+msgstr "lists controllers already paired"
 
 #: src/main.py
 msgid "Buscar"
 msgstr "Search"
+
+#: src/main.py
+msgid "Vibração"
+msgstr "Vibration"
+
+#: src/main.py
+msgid "Notificações"
+msgstr "Notifications"
+
+#: src/main.py
+msgid "Pareamento e atualizações"
+msgstr "Pairing and updates"
 
 #: src/main.py
 msgid "Sistema"
@@ -386,24 +366,24 @@ msgid "Duração"
 msgstr "Duration"
 
 #: src/main.py
-msgid "milissegundos por teste"
-msgstr "milliseconds per test"
+msgid "em milissegundos"
+msgstr "in milliseconds"
 
 #: src/main.py
-msgid "Intensidade"
-msgstr "Intensity"
+msgid "Força"
+msgstr "Strength"
 
 #: src/main.py
-msgid "vale para os dois motores"
-msgstr "applies to both motors"
+msgid "ajusta os dois motores"
+msgstr "adjusts both motors"
 
 #: src/main.py
 msgid "Motor fraco"
 msgstr "Weak motor"
 
 #: src/main.py
-msgid "intensidade independente do motor fraco"
-msgstr "independent weak motor intensity"
+msgid "ajuste separado"
+msgstr "separate adjustment"
 
 #: src/main.py
 msgid "Permissões"
@@ -422,20 +402,21 @@ msgid "Testar todos"
 msgstr "Test all"
 
 #: src/main.py
-msgid "envia rumble a todos os gamepads Xbox"
-msgstr "sends rumble to all Xbox gamepads"
+msgid "Testar"
+msgstr "Test"
 
 #: src/main.py
-msgid "Abrir"
-msgstr "Open"
-
-#: src/main.py
-msgid "desenho do controle com resposta ao vivo"
-msgstr "gamepad drawing with live response"
+msgid "vibra todos os controles"
+msgstr "vibrates every controller"
 
 #: src/main.py
 msgid "Atualizações"
 msgstr "Updates"
+
+#: src/main.py
+#, python-brace-format
+msgid "versão {v}"
+msgstr "version {v}"
 
 #: src/main.py
 msgid "Notas"
@@ -448,10 +429,6 @@ msgstr "Check"
 #: src/main.py
 msgid "Remapear botões"
 msgstr "Remap buttons"
-
-#: src/main.py
-msgid "kernel, driver, firmware, permissões, evdev e áudio"
-msgstr "kernel, driver, firmware, permissions, evdev and audio"
 
 #: src/main.py
 msgid "Serviço xow"
@@ -468,10 +445,6 @@ msgstr "Stop"
 #: src/main.py
 msgid "Logs"
 msgstr "Logs"
-
-#: src/main.py
-msgid "Notificações"
-msgstr "Notifications"
 
 #: src/main.py
 msgid "conexão, desconexão e bateria baixa"
@@ -546,32 +519,30 @@ msgid "Controles"
 msgstr "Controllers"
 
 #: src/main.py
-msgid "Configurações"
+msgid "Ajustes"
 msgstr "Settings"
-
-#: src/main.py
-msgid "Xbox Wireless"
-msgstr "Xbox Wireless"
-
-#: src/main.py
-msgid "Seu adaptador, seus controles, no seu ritmo."
-msgstr "Your adapter, your controllers, at your pace."
 
 #: src/main.py
 msgid "Verificando…"
 msgstr "Checking…"
 
-#: src/main.py src/ui/tester.py
-msgid "Testar controle"
-msgstr "Test controller"
+#: src/main.py
+#, python-brace-format
+msgid ""
+"O adaptador vê {n} dispositivo(s), mas nenhum driver de gamepad o assumiu."
+msgstr "The adapter sees {n} device(s), but no gamepad driver has claimed it."
 
 #: src/main.py
-msgid "Controles conectados"
-msgstr "Connected controllers"
+msgid "Verifique se o módulo xone_gip_gamepad está carregado."
+msgstr "Check that the xone_gip_gamepad module is loaded."
 
 #: src/main.py
-msgid "Bateria média"
-msgstr "Average battery"
+msgid "O kernel foi atualizado: reinicie o computador."
+msgstr "The kernel was updated: restart the computer."
+
+#: src/main.py
+msgid "Menor bateria"
+msgstr "Lowest battery"
 
 #: src/main.py
 msgid "Pareando…"
@@ -582,21 +553,29 @@ msgid "O adaptador está visível para novos controles."
 msgstr "The adapter is visible for new controllers."
 
 #: src/main.py
-msgid "Conectado"
-msgstr "Connected"
+msgid "Controle sem driver"
+msgstr "Controller without driver"
 
 #: src/main.py
-msgid "Tudo pronto. 1 controle conectado."
-msgstr "All set. 1 controller connected."
+msgid "Tudo pronto"
+msgstr "All set"
+
+#: src/main.py
+msgid "1 controle conectado."
+msgstr "1 controller connected."
 
 #: src/main.py
 #, python-brace-format
-msgid "Tudo pronto. {n} controles conectados."
-msgstr "All set. {n} controllers connected."
+msgid "{n} controles conectados."
+msgstr "{n} controllers connected."
 
 #: src/main.py
-msgid "Adaptador pronto. Conecte um controle para começar."
-msgstr "Adapter ready. Connect a controller to get started."
+msgid "Adaptador pronto"
+msgstr "Adapter ready"
+
+#: src/main.py
+msgid "Conecte um controle para começar."
+msgstr "Connect a controller to get started."
 
 #: src/main.py
 msgid "xow ativo"
@@ -629,10 +608,6 @@ msgstr "Adapter missing"
 #: src/main.py
 msgid "Conecte o Xbox Wireless Adapter para começar."
 msgstr "Connect the Xbox Wireless Adapter to get started."
-
-#: src/main.py
-msgid "Conecte o adaptador para parear"
-msgstr "Connect the adapter to pair"
 
 #: src/main.py
 msgid "copiado para a área de transferência"
@@ -788,13 +763,28 @@ msgid "nenhum áudio Xbox detectado (headset conectado?)"
 msgstr "no Xbox audio detected (headset connected?)"
 
 #: src/main.py
-#, python-brace-format
-msgid "{c} card(s), {s} sink(s), {m} source(s)"
-msgstr "{c} card(s), {s} sink(s), {m} source(s)"
+msgid "Headset detectado"
+msgstr "Headset detected"
 
 #: src/main.py
-msgid "Padrão"
-msgstr "Default"
+msgid "Saída de áudio"
+msgstr "Audio output"
+
+#: src/main.py
+msgid "Microfone"
+msgstr "Microphone"
+
+#: src/main.py
+msgid "Usar como padrão"
+msgstr "Set as default"
+
+#: src/main.py
+msgid "Mudo"
+msgstr "Mute"
+
+#: src/main.py
+msgid "Volume"
+msgstr "Volume"
 
 #: src/main.py
 msgid ""
@@ -821,6 +811,11 @@ msgstr "Installed"
 #: src/main.py
 msgid "Pendente"
 msgstr "Pending"
+
+#: src/main.py
+#, python-brace-format
+msgid "Instalado ({n} arquivo(s))"
+msgstr "Installed ({n} file(s))"
 
 #: src/main.py
 #, python-brace-format
@@ -904,18 +899,27 @@ msgid "Pareando… {n}s"
 msgstr "Pairing… {n}s"
 
 #: src/main.py
-msgid "Driver xone • dongle conectado"
-msgstr "xone driver • dongle connected"
+#, python-brace-format
+msgid "Adaptador {n}"
+msgstr "Adapter {n}"
 
 #: src/main.py
 #, python-brace-format
-msgid "{d} • pairing=ON (desde {h}){v}"
-msgstr "{d} • pairing=ON (since {h}){v}"
+msgid "Adaptador conectado (xone {v})"
+msgstr "Adapter connected (xone {v})"
+
+#: src/main.py
+msgid "Adaptador conectado (xone)"
+msgstr "Adapter connected (xone)"
 
 #: src/main.py
 #, python-brace-format
-msgid "{d} • pairing=OFF{v}"
-msgstr "{d} • pairing=OFF{v}"
+msgid "Pareamento ligado desde {h}"
+msgstr "Pairing on since {h}"
+
+#: src/main.py
+msgid "Pareamento desligado"
+msgstr "Pairing off"
 
 #: src/main.py
 msgid "Driver xow (serviço parado)"
@@ -948,8 +952,8 @@ msgid "Iniciar xow"
 msgstr "Start xow"
 
 #: src/main.py
-msgid "Dongle detectado — driver xone inativo"
-msgstr "Dongle detected — xone driver inactive"
+msgid "Adaptador detectado, driver xone inativo"
+msgstr "Adapter detected, xone driver inactive"
 
 #: src/main.py
 msgid "Nenhum dongle detectado"
@@ -960,16 +964,8 @@ msgid "plugue o adaptador 045e:02e6/02d1"
 msgstr "plug in the 045e:02e6/02d1 adapter"
 
 #: src/main.py
-msgid "Dongle USB sem driver xone"
-msgstr "USB dongle without xone driver"
-
-#: src/main.py
-msgid "Adaptador não encontrado"
-msgstr "Adapter not found"
-
-#: src/main.py
-msgid "Conecte o adaptador Xbox Wireless para começar."
-msgstr "Connect the Xbox Wireless Adapter to get started."
+msgid "Adaptador sem driver xone"
+msgstr "Adapter without xone driver"
 
 #: src/main.py
 msgid "Copiar comando"
@@ -977,26 +973,18 @@ msgstr "Copy command"
 
 #: src/main.py
 #, python-brace-format
-msgid "{n} cliente(s) • slots {s}"
-msgstr "{n} client(s) • slots {s}"
+msgid "{n} dispositivo(s) no adaptador"
+msgstr "{n} device(s) on the adapter"
 
 #: src/main.py
-msgid "Nenhum controle disponível"
-msgstr "No controller available"
+msgid "Nenhum controle conectado"
+msgstr "No controller connected"
 
 #: src/main.py
-#, python-brace-format
 msgid ""
-"O adaptador vê {n} dispositivo(s), mas nenhum driver de gamepad o assumiu."
-msgstr "The adapter sees {n} device(s), but no gamepad driver has claimed it."
-
-#: src/main.py
-msgid "Verifique se o módulo xone_gip_gamepad está carregado."
-msgstr "Check that the xone_gip_gamepad module is loaded."
-
-#: src/main.py
-msgid "O kernel foi atualizado: reinicie o computador."
-msgstr "The kernel was updated: restart the computer."
+"Ative o pareamento e segure o botão de parear, no topo do controle, até o "
+"botão Xbox piscar rápido."
+msgstr "Turn pairing on, then hold the pair button on top of the controller until the Xbox button flashes quickly."
 
 #: src/main.py src/backend/background.py
 msgid "Controle conectado"
@@ -1022,8 +1010,12 @@ msgstr "Controller {n}"
 
 #: src/main.py
 #, python-brace-format
-msgid "{cid} • mode={m} brilho={b}/{mx}"
-msgstr "{cid} • mode={m} brightness={b}/{mx}"
+msgid "Adaptador sem fio • LED: {m}"
+msgstr "Wireless adapter • LED: {m}"
+
+#: src/main.py
+msgid "Outra conexão"
+msgstr "Other connection"
 
 #: src/main.py
 msgid " (virtual)"
@@ -1094,6 +1086,10 @@ msgid "{d}: {n} amostras, mínimo {mn}%, máximo {mx}%, último {last}%"
 msgstr "{d}: {n} samples, min {mn}%, max {mx}%, last {last}%"
 
 #: src/ui/tester.py
+msgid "Testar controle"
+msgstr "Test controller"
+
+#: src/ui/tester.py
 msgid "aperte os botões do controle"
 msgstr "press the controller buttons"
 
@@ -1122,12 +1118,8 @@ msgid "Nenhum botão pressionado"
 msgstr "No button pressed"
 
 #: src/ui/tester.py
-msgid "Leitura"
-msgstr "Reading"
-
-#: src/ui/tester.py
-msgid "Escolha o controle e ajuste a zona morta"
-msgstr "Choose the controller and adjust the deadzone"
+msgid "Ajuste"
+msgstr "Adjustment"
 
 #: src/ui/tester.py
 msgid "Ignora tremores pequenos dos analógicos"
@@ -1588,6 +1580,149 @@ msgstr "invalid action"
 #, python-brace-format
 msgid "xow {a}"
 msgstr "xow {a}"
+
+#~ msgid "Brilho do LED Xbox"
+#~ msgstr "Xbox LED brightness"
+
+#, python-brace-format
+#~ msgid "mode atual: {mode} • ajuste modo + brilho e clique em Aplicar"
+#~ msgstr "current mode: {mode} • adjust mode + brightness and click Apply"
+
+#~ msgid "envia poweroff ao dongle; religue com o botão Xbox"
+#~ msgstr "sends poweroff to the dongle; turn it back on with the Xbox button"
+
+#~ msgid "testa os motores via evdev (ff-rumble)"
+#~ msgstr "tests the motors via evdev (ff-rumble)"
+
+#~ msgid "abre o desenho do controle ao vivo"
+#~ msgstr "opens the live gamepad drawing"
+
+#~ msgid "desconecta este controle (pode parear de novo depois)"
+#~ msgstr "disconnects this controller (you can pair it again later)"
+
+#~ msgid "Central de controle"
+#~ msgstr "Control center"
+
+#~ msgid "Adaptador, pairing e energia em um só lugar"
+#~ msgstr "Adapter, pairing and power in one place"
+
+#~ msgid "desliga todos os clientes wireless do dongle"
+#~ msgstr "powers off all wireless clients on the dongle"
+
+#~ msgid "habilita wakeup no adaptador USB (xone)"
+#~ msgstr "enables wakeup on the USB adapter (xone)"
+
+#~ msgid "Ative o pairing e segure o botão Xbox até piscar rápido."
+#~ msgstr "Enable pairing and hold the Xbox button until it blinks fast."
+
+#~ msgid ""
+#~ "1. Ative o pareamento\n"
+#~ "2. Segure o botão Xbox até o LED piscar rápido"
+#~ msgstr ""
+#~ "1. Turn on pairing\n"
+#~ "2. Hold the Xbox button until the LED blinks fast"
+
+#~ msgid "procure controles já pareados ou escaneie"
+#~ msgstr "find already paired controllers or scan"
+
+#~ msgid "milissegundos por teste"
+#~ msgstr "milliseconds per test"
+
+#~ msgid "Intensidade"
+#~ msgstr "Intensity"
+
+#~ msgid "vale para os dois motores"
+#~ msgstr "applies to both motors"
+
+#~ msgid "intensidade independente do motor fraco"
+#~ msgstr "independent weak motor intensity"
+
+#~ msgid "envia rumble a todos os gamepads Xbox"
+#~ msgstr "sends rumble to all Xbox gamepads"
+
+#~ msgid "desenho do controle com resposta ao vivo"
+#~ msgstr "gamepad drawing with live response"
+
+#~ msgid "kernel, driver, firmware, permissões, evdev e áudio"
+#~ msgstr "kernel, driver, firmware, permissions, evdev and audio"
+
+#~ msgid "Configurações"
+#~ msgstr "Settings"
+
+#~ msgid "Xbox Wireless"
+#~ msgstr "Xbox Wireless"
+
+#~ msgid "Seu adaptador, seus controles, no seu ritmo."
+#~ msgstr "Your adapter, your controllers, at your pace."
+
+#~ msgid "Controles conectados"
+#~ msgstr "Connected controllers"
+
+#~ msgid "Bateria média"
+#~ msgstr "Average battery"
+
+#~ msgid "Conectado"
+#~ msgstr "Connected"
+
+#~ msgid "Tudo pronto. 1 controle conectado."
+#~ msgstr "All set. 1 controller connected."
+
+#, python-brace-format
+#~ msgid "Tudo pronto. {n} controles conectados."
+#~ msgstr "All set. {n} controllers connected."
+
+#~ msgid "Adaptador pronto. Conecte um controle para começar."
+#~ msgstr "Adapter ready. Connect a controller to get started."
+
+#~ msgid "Conecte o adaptador para parear"
+#~ msgstr "Connect the adapter to pair"
+
+#, python-brace-format
+#~ msgid "{c} card(s), {s} sink(s), {m} source(s)"
+#~ msgstr "{c} card(s), {s} sink(s), {m} source(s)"
+
+#~ msgid "Padrão"
+#~ msgstr "Default"
+
+#~ msgid "Driver xone • dongle conectado"
+#~ msgstr "xone driver • dongle connected"
+
+#, python-brace-format
+#~ msgid "{d} • pairing=ON (desde {h}){v}"
+#~ msgstr "{d} • pairing=ON (since {h}){v}"
+
+#, python-brace-format
+#~ msgid "{d} • pairing=OFF{v}"
+#~ msgstr "{d} • pairing=OFF{v}"
+
+#~ msgid "Dongle detectado — driver xone inativo"
+#~ msgstr "Dongle detected — xone driver inactive"
+
+#~ msgid "Dongle USB sem driver xone"
+#~ msgstr "USB dongle without xone driver"
+
+#~ msgid "Adaptador não encontrado"
+#~ msgstr "Adapter not found"
+
+#~ msgid "Conecte o adaptador Xbox Wireless para começar."
+#~ msgstr "Connect the Xbox Wireless Adapter to get started."
+
+#, python-brace-format
+#~ msgid "{n} cliente(s) • slots {s}"
+#~ msgstr "{n} client(s) • slots {s}"
+
+#~ msgid "Nenhum controle disponível"
+#~ msgstr "No controller available"
+
+#, python-brace-format
+#~ msgid "{cid} • mode={m} brilho={b}/{mx}"
+#~ msgstr "{cid} • mode={m} brightness={b}/{mx}"
+
+#~ msgid "Leitura"
+#~ msgstr "Reading"
+
+#~ msgid "Escolha o controle e ajuste a zona morta"
+#~ msgstr "Choose the controller and adjust the deadzone"
 
 #, python-brace-format
 #~ msgid "{mac} pareado"

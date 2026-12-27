@@ -16,7 +16,7 @@ Empacotamento alvo: **Fedora (RPM/COPR)**.
 ## Estado atual (testado em Fedora 44 KDE)
 - `xone_dongle` + dongle `045e:02e6` detectados, `pairing=0`, controle conectado.
 - GTK4 + Libadwaita + UPowerGlib OK. `python3-evdev`, `evtest` instalados via dnf.
-- Suite com 270 testes, cobertura de linha ≥95% em `src/`.
+- Suite com 273 testes, cobertura de linha ≥95% em `src/`.
 
 ## Uso (dev)
 ```sh
@@ -57,7 +57,7 @@ python3 src/main.py --verbose --status
 - **Bluetooth**: lista controles Xbox pareados no BlueZ e conecta/confia.
 - **Diagnóstico copiável**: kernel, distro, módulo xone/versão, Secure Boot, dongle, clientes ativos, firmware, udev/grupo, evdev, UPower e áudio.
 - **Notificações** de conexão/desconexão e bateria baixa.
-- **Dashboard em abas**: Início, Controles, Áudio e Configurações, com nomes simples e foco em cada tarefa.
+- **Dashboard em abas**: Início, Controles, Áudio e Ajustes, com nomes simples e foco em cada tarefa.
 - **Barra de notificação detalhada** com título, descrição, ação e fechamento para conexão, pareamento, firmware, permissões e bateria.
 - **CLI** para Waybar/scripts e **wakeup** do PC pelo controle.
 - **Atualização orientada a eventos**: Gio.FileMonitor em `/dev/input`/LEDs + sinais do UPower, com polling como fallback.
@@ -149,11 +149,11 @@ sudo dnf install xbox-wireless-gui
   `sudo systemctl enable --now com.github.xbox-wireless-gui.helper.service`.
 
 ## Design
-- Margens de 18 px e largura máxima de conteúdo de 860 px.
-- Headers com `WindowTitle` + subtítulo em todas as janelas.
-- Botões de texto usam `btn-std`; botões de ícone usam `btn-icon` e rótulo acessível.
-- Painéis, chips, notificações e estados vazios usam as mesmas bordas, raios e cores do tema.
-- Abas Início/Controles/Áudio/Configurações mantêm o mesmo ritmo visual.
+- Abas Início/Controles/Áudio/Ajustes no cabeçalho; abaixo de 680 px elas descem para o rodapé.
+- A janela funciona a partir de 360 px de largura; cada aba rola sozinha.
+- O resumo (estado, controles, bateria, firmware) fica só na aba Início.
+- Porcentagem de bateria só quando medida; caso contrário, o nível.
+- Painéis, chips, notificações e estados vazios usam as cores do tema.
 
 ## Desenvolvimento
 ```sh

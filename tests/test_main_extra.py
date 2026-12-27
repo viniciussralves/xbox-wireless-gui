@@ -259,7 +259,8 @@ class ExtraCase(unittest.TestCase):
         w.on_refresh()
         self.assertFalse(w.pair_switch.get_visible())
         self.assertFalse(w.pair_manual_row.get_visible())
-        self.assertTrue(w.banner.get_revealed())
+        self.assertFalse(w.banner.get_revealed())
+        self.assertIn("ausente", w.hero_title.get_text())
 
     def test_expanded_restore(self):
         w = self._win()
