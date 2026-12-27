@@ -6,7 +6,7 @@
 
 - [ ] `python3 -m unittest discover -s tests -v`
 - [ ] `python3 -m coverage report --include="src/*"` (≥95%)
-- [ ] `python3 -m py_compile src/main.py src/backend/*.py tests/*.py`
+- [ ] `python3 -m py_compile src/main.py src/backend/*.py src/ui/*.py tests/*.py`
 - [ ] Validação de desktop/AppData/schema/udev (se aplicável)
 
 ## Hardware testado

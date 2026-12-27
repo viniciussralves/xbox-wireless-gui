@@ -20,13 +20,14 @@ sg xboxwireless -c './run.sh'
 
 ## Regras do projeto
 
-- Mantenha o backend sem dependência de GTK; a UI fica em `src/main.py`.
+- Mantenha o backend sem dependência de GTK; a UI fica em `src/main.py` e
+  `src/ui/`.
 - Toda operação que escreve em sysfs/roda como root deve passar por
   `helper`/`pkexec` com valores validados.
 - Novos recursos precisam de testes com mock (sem hardware real no CI).
 - Preserve a cobertura de linha ≥95% em `src/`.
 - Use msgids em pt-BR com `_()`; traduções ficam em `po/`.
-- Rode `python3 -m py_compile src/main.py src/backend/*.py tests/*.py`
+- Rode `python3 -m py_compile src/main.py src/backend/*.py src/ui/*.py tests/*.py`
   antes de abrir a PR.
 
 ## Commits e PR

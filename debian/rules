@@ -16,3 +16,10 @@ override_dh_auto_clean:
 override_dh_auto_install:
 	install -d $(DESTDIR)/usr/bin $(DESTDIR)/usr/share/xbox-wireless-gui
 	install -m755 debian/wrapper $(DESTDIR)/usr/bin/xbox-wireless-gui
+
+# helper root e serviço de usuário são opcionais: instalados, não habilitados
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start
+
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable
