@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: System deps (Python do sistema, com PyGObject)
         run: |
           sudo apt-get update -qq
@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Dependências de build
         run: |
           sudo apt-get update -qq
@@ -71,7 +71,7 @@ jobs:
     steps:
       - name: Ferramentas
         run: dnf install -y git make rpm-build 'dnf-command(builddep)'
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Montar o pacote
         run: |
           git config --global --add safe.directory "$PWD"
@@ -86,7 +86,7 @@ jobs:
     steps:
       - name: Ferramentas
         run: pacman -Syu --noconfirm git gettext
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Montar o pacote a partir deste checkout
         run: |
           git config --global --add safe.directory "$PWD"
